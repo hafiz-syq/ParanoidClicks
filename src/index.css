@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --color-chassis: #0d0d0e;
+  --color-module: #161618;
+  --color-well: #09090a;
+  --color-recess: #1e1e22;
+  --color-hairline: #2a2a2e;
+  --color-ink: #f4f4f5;
+  --color-muted: #71717a;
+  --color-fire: #ff3b00;
+  --color-amber: #ffb800;
+  --color-lock: #00e676;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-chassis);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--color-hairline);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: var(--color-hairline);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--color-fire);
+  border: 1px solid #ff6a3d;
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--color-fire);
+  border: 1px solid #ff6a3d;
+  cursor: pointer;
+}
