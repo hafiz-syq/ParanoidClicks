@@ -103,12 +103,11 @@ describe('api/room', () => {
     expect(response.status).toBe(500);
   });
 
-  it('stores the anchor in server time so guests need no RTT/2 offset', async () => {
+  it('stores the session exactly as pushed so the host owns the clock conversion', async () => {
     const stepTimeMs = Date.now();
-    const hostNowMs = stepTimeMs - 5000;
-    await post('room=AB12', { session: { bpm: 120, playing: true, step: 3, stepTimeMs, startAtHostMs: stepTimeMs }, hostNowMs });
+    await post('room=AB12', { session: { bpm: 120, playing: true, step: 3, stepTimeMs, startAtHostMs: stepTimeMs } });
     const stored = fake.state.rooms.get('AB12') as { stepTimeMs: number; startAtHostMs: number };
-    expect(Math.abs(stored.stepTimeMs - (stepTimeMs + 5000))).toBeLessThan(200);
-    expect(Math.abs(stored.startAtHostMs - (stepTimeMs + 5000))).toBeLessThan(200);
+    expect(stored.stepTimeMs).toBe(stepTimeMs);
+    expect(stored.startAtHostMs).toBe(stepTimeMs);
   });
 });
