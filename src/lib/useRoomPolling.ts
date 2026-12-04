@@ -4,9 +4,7 @@ const WARMUP_MS = 200;
 const WARMUP_WINDOW_MS = 5000;
 const ACTIVE_MS = 1000;
 const IDLE_MS = 3000;
-const DEEP_IDLE_MS = 10000;
 const IDLE_AFTER_MS = 30000;
-const DEEP_AFTER_MS = 90000;
 const HIDDEN_MS = 1500;
 
 type Options = {
@@ -34,8 +32,9 @@ export function useRoomPolling({ enabled, poll, active = false, activityKey = ''
       if (document.hidden) return HIDDEN_MS;
       if (activeRef.current) return ACTIVE_MS;
       if (Date.now() - startedAt < WARMUP_WINDOW_MS) return WARMUP_MS;
-      const quiet = Date.now() - lastActive.current;
-      return quiet >= DEEP_AFTER_MS ? DEEP_IDLE_MS : quiet >= IDLE_AFTER_MS ? IDLE_MS : ACTIVE_MS;
+      // Capped at 3 s: an idle guest must never wait longer than that to see the
+      // host press START, which matters more than the last few queries per hour.
+      return Date.now() - lastActive.current >= IDLE_AFTER_MS ? IDLE_MS : ACTIVE_MS;
     };
     const tick = () => {
       if (cancelled) return;

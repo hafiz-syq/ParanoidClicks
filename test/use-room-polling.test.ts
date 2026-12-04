@@ -27,7 +27,7 @@ it('polls every 200 ms for the first five seconds, then every second', async () 
   expect(steady).toBeLessThanOrEqual(5);
 });
 
-it('backs off to 3 s and then 10 s while the room sits idle', async () => {
+it('caps the deepest tier at 3 s so an idle guest still sees START quickly', async () => {
   vi.useFakeTimers();
   const options = setup();
   renderHook(() => useRoomPolling(options));
@@ -36,14 +36,14 @@ it('backs off to 3 s and then 10 s while the room sits idle', async () => {
   options.poll.mockClear();
   await advance(60000);
   const idle = options.poll.mock.calls.length;
-  expect(idle).toBeGreaterThanOrEqual(10);
-  expect(idle).toBeLessThanOrEqual(20);
+  expect(idle).toBeGreaterThanOrEqual(15);
+  expect(idle).toBeLessThanOrEqual(25);
 
   options.poll.mockClear();
-  await advance(60000);
+  await advance(120000);
   const deep = options.poll.mock.calls.length;
-  expect(deep).toBeGreaterThanOrEqual(4);
-  expect(deep).toBeLessThanOrEqual(8);
+  expect(deep).toBeGreaterThanOrEqual(30);
+  expect(deep).toBeLessThanOrEqual(50);
 });
 
 it('stays at one second while the transport is playing', async () => {
@@ -66,8 +66,7 @@ it('snaps back to the fast cadence when the session changes', async () => {
   options.poll.mockClear();
   rerender({ ...options, activityKey: 'changed' });
   await advance(5000);
-  const afterChange = options.poll.mock.calls.length;
-  expect(afterChange).toBeGreaterThanOrEqual(4);
+  expect(options.poll.mock.calls.length).toBeGreaterThanOrEqual(4);
 });
 
 it('keeps polling in a hidden tab so background guests stay in sync', async () => {
