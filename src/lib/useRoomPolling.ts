@@ -11,47 +11,36 @@ type Options = {
   enabled: boolean;
   poll: () => Promise<void>;
   active?: boolean;
-  activityKey?: string;
 };
 
-export function useRoomPolling({ enabled, poll, active = false, activityKey = '' }: Options) {
-  const lastActive = useRef(Date.now());
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const wake = useRef<() => void>(() => undefined);
-  const mounted = useRef(false);
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
+export function useRoomPolling({ enabled, poll, active = false }: Options) {
+  // `active` is read from the tick instead of being a dependency, so toggling
+  // the transport does not restart the loop and re-run the 200 ms join burst.
+  const state = useRef({ active, quietSince: Date.now() });
+  state.current.active = active;
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     let timer = 0;
     const startedAt = Date.now();
+    // Capped at 3 s: an idle guest must never wait longer than that to see the
+    // host press START, which matters more than the last few queries per hour.
     const cadence = () => {
       if (document.hidden) return HIDDEN_MS;
-      if (activeRef.current) return ACTIVE_MS;
+      if (state.current.active) return ACTIVE_MS;
       if (Date.now() - startedAt < WARMUP_WINDOW_MS) return WARMUP_MS;
-      // Capped at 3 s: an idle guest must never wait longer than that to see the
-      // host press START, which matters more than the last few queries per hour.
-      return Date.now() - lastActive.current >= IDLE_AFTER_MS ? IDLE_MS : ACTIVE_MS;
+      return Date.now() - state.current.quietSince >= IDLE_AFTER_MS ? IDLE_MS : ACTIVE_MS;
     };
     const tick = () => {
       if (cancelled) return;
-      if (activeRef.current) lastActive.current = Date.now();
+      if (state.current.active) state.current.quietSince = Date.now();
       void poll().catch(() => undefined);
       timer = window.setTimeout(tick, cadence());
     };
     const onVisible = () => { if (!document.hidden) void poll().catch(() => undefined); };
     document.addEventListener('visibilitychange', onVisible);
-    wake.current = () => { window.clearTimeout(timer); if (!cancelled) tick(); };
     tick();
     return () => { cancelled = true; window.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [enabled, poll]);
-
-  useEffect(() => {
-    lastActive.current = Date.now();
-    if (!mounted.current) { mounted.current = true; return; }
-    if (enabledRef.current) wake.current();
-  }, [activityKey]);
 }

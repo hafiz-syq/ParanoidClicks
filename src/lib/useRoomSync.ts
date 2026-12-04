@@ -67,13 +67,7 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
       if (failures.current >= 3) { setLinkLost(true); setLocked(false); }
     }
   }, []);
-  const activityKey = `${session.playing}:${session.bpm}:${session.startAtHostMs}:${session.step}`;
-  useRoomPolling({
-    enabled: !isHost && transport !== 'LINKING',
-    poll: pollOnce,
-    active: session.playing,
-    activityKey,
-  });
+  useRoomPolling({ enabled: !isHost && transport !== 'LINKING', poll: pollOnce, active: session.playing });
   useEffect(() => {
     if (!isHost || transport === 'LINKING') return;
     const urgent = latest.current.playing !== sentPlaying.current;

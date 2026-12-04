@@ -57,17 +57,6 @@ it('stays at one second while the transport is playing', async () => {
   expect(options.poll.mock.calls.length).toBeGreaterThanOrEqual(8);
 });
 
-it('snaps back to the fast cadence when the session changes', async () => {
-  vi.useFakeTimers();
-  const options = { ...setup(), activityKey: 'idle' };
-  const { rerender } = renderHook((props) => useRoomPolling(props), { initialProps: options });
-
-  await advance(120000);
-  options.poll.mockClear();
-  rerender({ ...options, activityKey: 'changed' });
-  await advance(5000);
-  expect(options.poll.mock.calls.length).toBeGreaterThanOrEqual(4);
-});
 
 it('keeps polling in a hidden tab so background guests stay in sync', async () => {
   vi.useFakeTimers();
