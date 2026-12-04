@@ -1,4 +1,3 @@
-import { computeSingleSample } from './clockSync';
 import type { Session } from './roomTypes';
 
 export type Wire = { version: number; session: Session | null; serverNow: number };
@@ -17,18 +16,18 @@ const endpoint = (room: string) => `/api/room?room=${encodeURIComponent(room)}`;
 const openHttp = (room: string): Link => ({
   transport: 'NEON EDGE',
   async pull(since) {
-    const t0 = Date.now();
     const response = await fetch(`${endpoint(room)}&version=${since}`, { cache: 'no-store' });
     if (!response.ok) throw new Error('link down');
     const wire = (await response.json()) as Wire;
-    const t1 = Date.now();
-    return { version: wire.version, session: wire.session, sample: computeSingleSample(t0, wire.serverNow, t1) };
+    // serverNow is stamped after the DB round-trip, so the receipt skew is
+    // accurate to the response transit instead of RTT/2 (which absorbed the query).
+    return { version: wire.version, session: wire.session, sample: Date.now() - wire.serverNow };
   },
   async push(session) {
     const response = await fetch(`/api/room?room=${encodeURIComponent(room)}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ session }),
+      body: JSON.stringify({ session, hostNowMs: Date.now() }),
     });
     return response.ok;
   },

@@ -10,6 +10,17 @@ const VOICES: Record<SoundPreset, Voice> = {
 
 export type ScheduledBeat = { time: number; beat: number; downbeat: boolean };
 
+// Steps of grid time to skip after a stall, so counter and grid move together
+// and beat numbers match other clients instead of drifting a fraction each time.
+export function catchUp(lateSec: number, stepSec: number) {
+  return lateSec <= stepSec / 2 ? 0 : Math.ceil(lateSec / stepSec);
+}
+export function alignStart(leadMs: number, stepSec: number) {
+  const raw = leadMs / 1000;
+  if (raw >= 0) return { missed: 0, offset: raw };
+  const missed = Math.ceil(-raw / stepSec);
+  return { missed, offset: raw + missed * stepSec };
+}
 export class PrecisionMetronome {
   private ctx: AudioContext | null = null;
   private worker: Worker | null = null;
@@ -24,20 +35,15 @@ export class PrecisionMetronome {
   preset: SoundPreset = 'wood';
   volume = 0.8;
   latencyOffsetMs = 0;
-
   get running() { return this.playing; }
   get currentStep() { return this.step; }
   alignStep(n: number) { this.step = n; }
   unlock(): Promise<void> {
-    if (!this.ctx) {
-      const w = window as unknown as { webkitAudioContext: typeof AudioContext };
-      this.ctx = new (window.AudioContext ?? w.webkitAudioContext)();
-    }
+    const w = window as unknown as { webkitAudioContext: typeof AudioContext };
+    this.ctx ??= new (window.AudioContext ?? w.webkitAudioContext)();
     return this.ctx.state === 'suspended' ? this.ctx.resume() : Promise.resolve();
   }
-
   private get stepSeconds() { return 60 / this.bpm / this.subdivision; }
-
   private get audibleLatency() { return (this.ctx?.baseLatency || 0) + (this.ctx?.outputLatency || 0); }
   private click(time: number, downbeat: boolean, sub: boolean) {
     if (!this.ctx || this.volume <= 0) return;
@@ -58,11 +64,9 @@ export class PrecisionMetronome {
     const ctx = this.ctx;
     if (!ctx || !this.playing) return;
     const stepSec = this.stepSeconds;
-    if (this.nextTime < ctx.currentTime - stepSec / 2) {
-      const missed = Math.ceil((ctx.currentTime - this.nextTime) / stepSec);
-      this.step += missed;
-      this.nextTime += missed * stepSec;
-    }
+    const steps = catchUp(ctx.currentTime - this.nextTime, stepSec);
+    this.step += steps;
+    this.nextTime += steps * stepSec;
     const total = this.beatsPerBar * this.subdivision;
     while (this.nextTime < ctx.currentTime + 0.12 + this.audibleLatency) {
       const step = this.step % total;
@@ -80,20 +84,11 @@ export class PrecisionMetronome {
     void this.unlock();
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
-    const stepSec = this.stepSeconds;
-    const leadMs = atLocalMs - Date.now();
-    if (leadMs < 0) {
-      const missed = Math.ceil(-leadMs / 1000 / stepSec);
-      this.step = startStep + missed;
-      const first = ctx.currentTime + Math.max(0, startStep * stepSec + leadMs / 1000 + missed * stepSec);
-      this.nextTime = first;
-    } else {
-      this.step = startStep;
-      this.nextTime = ctx.currentTime + startStep * stepSec + leadMs / 1000;
-    }
+    const { missed, offset } = alignStart(atLocalMs - Date.now(), this.stepSeconds);
+    this.step = startStep + missed;
+    this.nextTime = ctx.currentTime + offset;
     this.queue = [];
-    this.playing = true;
-    this.worker?.terminate();
+    this.playing = true; this.worker?.terminate();
     this.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(function () { postMessage(0); }, 20);'], { type: 'application/javascript' })));
     this.worker.onmessage = this.schedule;
     this.schedule();
@@ -104,9 +99,7 @@ export class PrecisionMetronome {
     for (const beat of this.queue) beat.time += deltaMs / 1000;
   }
   stop() {
-    this.playing = false;
-    this.worker?.terminate(); this.worker = null;
-    this.queue = [];
+    this.playing = false; this.worker?.terminate(); this.worker = null; this.queue = [];
     for (const osc of this.live) osc.stop();
     this.live.clear();
   }

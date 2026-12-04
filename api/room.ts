@@ -7,26 +7,29 @@ const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: HEADERS });
 
-const readDatabaseUrl = (): string | undefined => {
-  const host = globalThis as unknown as {
-    process?: { env?: Record<string, string | undefined> };
-  };
-  return host.process?.env?.DATABASE_URL;
-};
+const readDatabaseUrl = (): string | undefined =>
+  (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.DATABASE_URL;
 
-const readCode = (value: string | null): string | null => {
-  const code = (value ?? '').toUpperCase().trim();
+const readCode = (value: unknown): string | null => {
+  const code = typeof value === 'string' ? value.toUpperCase().trim() : '';
   return /^[A-Z0-9]{3,8}$/.test(code) ? code : null;
 };
 
-const readVersion = (value: string | null): number => {
-  const parsed = Number(value ?? '-1');
-  return Number.isFinite(parsed) ? parsed : -1;
+const isMissingTable = (err: unknown): boolean => {
+  const e = err as { code?: string; message?: string } | null;
+  if (e?.code === '42P01') return true;
+  const msg = String(e?.message ?? err ?? '').toLowerCase();
+  return msg.includes('does not exist') && (msg.includes('rooms') || msg.includes('relation'));
 };
 
-const isMissingTable = (err: unknown): boolean => {
-  const msg = String((err as { message?: string })?.message ?? err ?? '').toLowerCase();
-  return msg.includes('does not exist') || msg.includes('relation') && msg.includes('rooms');
+// The host stamps step/start times with its own clock. Convert them to server
+// time at write so a guest only needs one receipt-time skew (serverNow) instead
+// of mixing a host-local timestamp with an RTT/2 offset sample.
+const stampAnchor = (session: Record<string, unknown>, hostNow: unknown) => {
+  const skew = Date.now() - (typeof hostNow === 'number' ? hostNow : Date.now());
+  const shift = (value: unknown) => (typeof value === 'number' ? value + skew : value);
+  return { ...session, stepTimeMs: shift(session.stepTimeMs), startAtHostMs: shift(session.startAtHostMs) };
 };
 
 export default async function handler(request: Request): Promise<Response> {
@@ -34,14 +37,17 @@ export default async function handler(request: Request): Promise<Response> {
   if (!databaseUrl) return json({ error: 'DATABASE_URL is not set' }, 503);
 
   const url = new URL(request.url);
-  const code = readCode(url.searchParams.get('room'));
+  const body = request.method === 'POST'
+    ? ((await request.json().catch(() => null)) as { room?: unknown; session?: unknown; hostNowMs?: unknown } | null)
+    : null;
+  const code = readCode(url.searchParams.get('room') ?? body?.room);
   if (!code) return json({ error: 'room code required' }, 400);
 
   const sql = neon(databaseUrl);
 
   const run = async (): Promise<Response> => {
     if (request.method === 'GET') {
-      const since = readVersion(url.searchParams.get('version'));
+      const since = Number(url.searchParams.get('version') ?? -1);
       const rows = await sql`select session, version from rooms where code = ${code}`;
       if (rows.length === 0) return json({ version: 0, session: null, serverNow: Date.now() });
       const row = rows[0] as { session: unknown; version: number | string };
@@ -54,13 +60,13 @@ export default async function handler(request: Request): Promise<Response> {
     }
 
     if (request.method === 'POST') {
-      const body = (await request.json().catch(() => null)) as { session?: unknown } | null;
-      if (!body || typeof body.session !== 'object' || body.session === null) {
+      if (typeof body?.session !== 'object' || body.session === null) {
         return json({ error: 'session required' }, 400);
       }
+      const stamped = stampAnchor(body.session as Record<string, unknown>, body.hostNowMs);
       const rows = await sql`
         insert into rooms (code, session, version, updated_at)
-        values (${code}, ${JSON.stringify(body.session)}::jsonb, 1, now())
+        values (${code}, ${JSON.stringify(stamped)}::jsonb, 1, now())
         on conflict (code) do update
           set session = excluded.session,
               version = rooms.version + 1,

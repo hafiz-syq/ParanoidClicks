@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { calculateMedianOffset } from './clockSync';
 import { openLink, type Link } from './realtime';
 import { DEFAULT_SESSION, type Session } from './roomTypes';
+import { useRoomPolling } from './useRoomPolling';
 
-const POLL_MS = 400;
-const LEAD_MS = 900;
-const SAMPLE_WINDOW = 5;
+const LEAD_MS = 1800;
+const PUSH_DEBOUNCE_MS = 600;
+const SAMPLE_WINDOW = 9;
 const LOCAL_HEARTBEAT_MS = 2000;
 
 export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { step: number; timeMs: number }) {
@@ -20,18 +21,26 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
   const samples = useRef<number[]>([]);
   const latest = useRef(session);
   latest.current = session;
+  const sentPlaying = useRef(session.playing);
+  const getAnchorNow = useRef(getAnchor);
+  getAnchorNow.current = getAnchor;
 
   useEffect(() => {
     let cancelled = false;
-    void openLink(room).then((opened) => {
-      if (cancelled) {
-        opened.close();
-        return;
-      }
+    const attach = (opened: Link) => {
+      if (cancelled) { opened.close(); return; }
+      link.current?.close();
       link.current = opened;
       setTransport(opened.transport);
       failures.current = 0; setLinkLost(false);
-    });
+    };
+    const open = () => {
+      void openLink(room).then((opened) => {
+        attach(opened);
+        if (!cancelled && opened.transport === 'DB ERROR') window.setTimeout(open, 3000);
+      });
+    };
+    open();
     return () => {
       cancelled = true;
       link.current?.close();
@@ -53,53 +62,44 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
         setSession(wire.session);
       }
     } catch {
-      if (link.current?.transport !== 'LOCAL BUS') {
-        failures.current += 1;
-        if (failures.current >= 3) {
-          setLinkLost(true);
-          setLocked(false);
-        }
-      }
+      if (link.current?.transport === 'LOCAL BUS') return;
+      failures.current += 1;
+      if (failures.current >= 3) { setLinkLost(true); setLocked(false); }
     }
   }, []);
-  useEffect(() => {
-    if (isHost || transport === 'LINKING') return;
-    let cancelled = false;
-    const tick = () => {
-      if (cancelled || document.hidden) return;
-      void pollOnce().catch(() => undefined);
-    };
-    tick();
-    const timer = window.setInterval(tick, POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [isHost, transport, pollOnce]);
-
+  const activityKey = `${session.playing}:${session.bpm}:${session.startAtHostMs}:${session.step}`;
+  useRoomPolling({
+    enabled: !isHost && transport !== 'LINKING',
+    poll: pollOnce,
+    active: session.playing,
+    activityKey,
+  });
   useEffect(() => {
     if (!isHost || transport === 'LINKING') return;
-    const anchor = getAnchor?.() ?? { step: 0, timeMs: Date.now() };
-    const payload = { ...session, step: anchor.step, stepTimeMs: anchor.timeMs };
-    void (async () => {
-      try {
-        const ok = await link.current?.push(payload);
-        if (ok === false) throw new Error('push failed');
-        failures.current = 0; setLinkLost(false);
-      } catch {
-        if (transport !== 'LOCAL BUS') {
+    const urgent = latest.current.playing !== sentPlaying.current;
+    sentPlaying.current = latest.current.playing;
+    const timer = window.setTimeout(() => {
+      const anchor = getAnchorNow.current?.() ?? { step: 0, timeMs: Date.now() };
+      void (async () => {
+        try {
+          const ok = await link.current?.push({ ...latest.current, step: anchor.step, stepTimeMs: anchor.timeMs });
+          if (ok === false) throw new Error('push failed');
+          failures.current = 0; setLinkLost(false);
+        } catch {
+          if (transport === 'LOCAL BUS') return;
           failures.current += 1;
           if (failures.current >= 3) setLinkLost(true);
         }
-      }
-    })();
-  }, [isHost, session, transport, getAnchor]);
-
+      })();
+    }, urgent ? 0 : PUSH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [isHost, session, transport]);
   useEffect(() => {
     if (!isHost || transport !== 'LOCAL BUS') return;
-    const timer = window.setInterval(() => {
-      void link.current?.push(latest.current).catch(() => undefined);
-    }, LOCAL_HEARTBEAT_MS);
+    const timer = window.setInterval(
+      () => void link.current?.push(latest.current).catch(() => undefined),
+      LOCAL_HEARTBEAT_MS,
+    );
     return () => window.clearInterval(timer);
   }, [isHost, transport]);
 

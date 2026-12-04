@@ -5,6 +5,8 @@ export default function LedMatrix({ beats, active, downbeat }: Props) {
   return (
     <div
       className="grid gap-2"
+      data-beat={active}
+      data-downbeat={downbeat ? '1' : '0'}
       style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
     >
       {Array.from({ length: total }, (_, index) => {

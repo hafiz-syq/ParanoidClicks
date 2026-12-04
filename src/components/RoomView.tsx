@@ -16,14 +16,16 @@ export default function RoomView({ room, isHost }: Props) {
   const [strobe, setStrobe] = useState(false);
   const [flashOn, setFlashOn] = useState(false);
   const lastOffset = useRef(offset);
+  const anchor = useRef('');
   useEffect(() => {
     engine.bpm = session.bpm;
     engine.beatsPerBar = session.beatsPerBar;
     engine.subdivision = session.subdivision;
-    if (!isHost && session.step !== undefined && session.stepTimeMs && engine.running) {
-      const ss = 60 / session.bpm / session.subdivision, al = session.stepTimeMs - offset;
-      engine.alignStep((session.step ?? 0) + Math.max(0, Math.floor((Date.now() - al) / 1000 / ss)));
-    }
+    const key = `${session.step}:${session.stepTimeMs}`;
+    if (isHost || !engine.running || session.step === undefined || !session.stepTimeMs || anchor.current === key) return;
+    anchor.current = key;
+    const ss = 60 / session.bpm / session.subdivision, al = session.stepTimeMs + offset;
+    engine.alignStep((session.step ?? 0) + Math.max(0, Math.floor((Date.now() - al) / 1000 / ss)));
     }, [engine, session.bpm, session.beatsPerBar, session.subdivision, session.step, session.stepTimeMs, isHost, offset]);
   useEffect(() => {
     if (!session.playing) {
@@ -33,10 +35,10 @@ export default function RoomView({ room, isHost }: Props) {
     if (!unlocked && !isHost) return;
     let cancelled = false;
     const stepSec = 60 / session.bpm / session.subdivision;
-    let startAtLocal = session.startAtHostMs - (isHost ? 0 : offset);
+    let startAtLocal = session.startAtHostMs + (isHost ? 0 : offset);
     let startStep = 0;
     if (!isHost && session.step !== undefined && session.stepTimeMs) {
-      const al = session.stepTimeMs - offset, el = Date.now() - al;
+      const al = session.stepTimeMs + offset, el = Date.now() - al;
       const es = Math.max(0, Math.floor(el / 1000 / stepSec)), ls = Math.ceil(0.2 / stepSec);
       startStep = (session.step ?? 0) + es + ls;
       startAtLocal = al + (es + ls) * stepSec * 1000;
@@ -106,10 +108,7 @@ export default function RoomView({ room, isHost }: Props) {
         >
           <span className={flashOn ? 'text-fire' : ''}>VISUAL FLASH {flashOn ? 'ON' : 'OFF'}</span>
         </button>
-        <a
-          href="#"
-          className="text-[9px] font-semibold uppercase tracking-[0.15em] text-muted active:translate-y-[1px]"
-        >
+        <a href="#" className="text-[9px] font-semibold uppercase tracking-[0.15em] text-muted active:translate-y-[1px]">
           LEAVE ROOM
         </a>
       </div>
