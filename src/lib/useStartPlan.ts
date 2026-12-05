@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import type { PrecisionMetronome } from './audioEngine';
-import { probePoint } from './probe';
 import type { Session } from './roomTypes';
 import { planStart } from './startPlan';
 
@@ -36,7 +35,6 @@ export function useStartPlan(
     lastHandled.current = { playing: true, startAtHostMs: session.startAtHostMs };
     if (!unlocked && !isHost) return;
     let cancelled = false;
-    const requested = Date.now();
     void engine.unlock().then(() => {
       if (cancelled) return;
       const now = Date.now();
@@ -46,28 +44,7 @@ export function useStartPlan(
         ? undefined
         : { step: live.step, at: live.stepTimeMs + liveOffset };
       const plan = planStart(now, anchorMs, live.bpm, live.subdivision, head);
-      probePoint('start', {
-        role: isHost ? 1 : 0,
-        index: plan.step,
-        grid: plan.at,
-        stepMs: (60 / live.bpm / live.subdivision) * 1000,
-        head: head?.at ? now - head.at : 0,
-        unlock: now - requested,
-        startAtLocal: anchorMs - now,
-        offset: liveOffset,
-        startAtHostMs: live.startAtHostMs,
-      });
-      const run = engine.start(plan.at, plan.step);
-      const post = engine.gridNow();
-      probePoint('postStart', {
-        role: isHost ? 1 : 0,
-        step: post ? post.step : engine.currentStep,
-        nextTime: post ? post.timeMs : run.next,
-        missed: run.missed,
-        alignOffsetMs: run.next - Date.now(),
-        startAtLocal: anchorMs - now,
-      });
-      probePoint('grid', { role: isHost ? 1 : 0, next: run.next - Date.now(), missed: run.missed, step: engine.currentStep });
+      engine.start(plan.at, plan.step);
     });
     return () => {
       // Only the live start is allowed to run; stopping here would kill an engine
