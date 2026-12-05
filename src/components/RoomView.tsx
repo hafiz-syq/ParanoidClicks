@@ -14,7 +14,7 @@ import UnlockOverlay from './UnlockOverlay';
 type Props = { room: string; isHost: boolean };
 export default function RoomView({ room, isHost }: Props) {
   const { engine, led, unlocked, engage } = useEngine(isHost);
-  const { session, offset, locked, transport, linkLost, patch, start, stop, synchronize } = useRoomSync(room, isHost, () => engine.gridNow() ?? { step: engine.currentStep, timeMs: Date.now() });
+  const { session, offset, locked, transport, linkLost, keyLost, patch, start, stop, synchronize } = useRoomSync(room, isHost, () => engine.gridNow() ?? { step: engine.currentStep, timeMs: Date.now() });
   const wake = useWakeLock();
   const [strobe, setStrobe] = useState(false);
   const [flashOn, setFlashOn] = useState(false);
@@ -49,6 +49,7 @@ export default function RoomView({ room, isHost }: Props) {
         locked={locked}
         offset={offset}
         linkLost={linkLost}
+        keyLost={keyLost}
         dbError={transport === 'DB ERROR'}
         localOnly={transport === 'LOCAL BUS'}
       />

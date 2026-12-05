@@ -8,13 +8,14 @@ type Props = {
   locked: boolean;
   offset: number;
   linkLost?: boolean;
+  keyLost?: boolean;
   dbError?: boolean;
   localOnly: boolean;
 };
 
 const label = 'text-[9px] font-semibold uppercase tracking-[0.15em] text-muted';
 
-export default function RoomHeader({ room, isHost, transport, locked, offset, linkLost = false, dbError = false, localOnly }: Props) {
+export default function RoomHeader({ room, isHost, transport, locked, offset, linkLost = false, keyLost = false, dbError = false, localOnly }: Props) {
   const role = isHost ? 'HOST // MASTER CLOCK' : linkLost ? 'GUEST // LINK LOST' : dbError ? 'GUEST // DB ERROR' : locked ? 'GUEST // SYNCED UNIT' : 'GUEST // NO CLOCK';
   const dot = dbError || linkLost ? 'bg-fire' : localOnly ? 'bg-amber' : locked ? 'bg-lock' : 'bg-fire';
 
@@ -47,6 +48,13 @@ export default function RoomHeader({ room, isHost, transport, locked, offset, li
           </p>
         </div>
       </div>
+      {keyLost && (
+        <div className="border-t border-fire bg-well px-4 py-1.5">
+          <p className="text-[9px] font-semibold uppercase leading-tight tracking-[0.12em] text-fire">
+            EDIT KEY LOST // ROOM LOCKED · RECLAIM AVAILABLE AFTER 1H INACTIVITY
+          </p>
+        </div>
+      )}
       {dbError && (
         <div className="border-t border-fire bg-well px-4 py-1.5">
           <p className="text-[9px] font-semibold uppercase leading-tight tracking-[0.12em] text-fire">

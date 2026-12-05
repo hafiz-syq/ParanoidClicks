@@ -48,6 +48,7 @@ const openHttp = (room: string, seed: Wire, editKey?: string, initialSkewSamples
         headers: { 'content-type': 'application/json', ...(editKey ? { 'x-edit-key': editKey } : {}) },
         body: JSON.stringify({ session: { ...session, stepTimeMs: toServer(session.stepTimeMs), startAtHostMs: toServer(session.startAtHostMs) } }),
       });
+      if (response.status === 403) throw new Error('edit-key-rejected');
       if (!response.ok) return false;
       take((await response.json()) as Wire);
       return true;

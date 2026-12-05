@@ -15,6 +15,7 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
   const [offset, setOffset] = useState(0);
   const [locked, setLocked] = useState(isHost);
   const [transport, setTransport] = useState('LINKING');
+  const [keyLost, setKeyLost] = useState(false);
     const [linkLost, setLinkLost] = useState(false);
   const failures = useRef(0);
   const link = useRef<Link | null>(null);
@@ -85,7 +86,11 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
           const ok = await link.current?.push({ ...latest.current, step: anchor.step, stepTimeMs: anchor.timeMs });
           if (ok === false) throw new Error('push failed');
           failures.current = 0; setLinkLost(false);
-        } catch {
+        } catch (err) {
+          if (err instanceof Error && err.message === 'edit-key-rejected') {
+            setKeyLost(true);
+            return;
+          }
           if (transport === 'LOCAL BUS') return;
           failures.current += 1;
           if (failures.current >= 3) setLinkLost(true);
@@ -117,5 +122,5 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
 
 
 
-  return { session, offset, locked, transport, linkLost, patch, start, stop, synchronize };
+  return { session, offset, locked, transport, linkLost, keyLost, patch, start, stop, synchronize };
 }
