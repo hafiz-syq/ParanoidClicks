@@ -1,3 +1,5 @@
+import { probeOn, probePoint } from './probe';
+
 export type SoundPreset = 'wood' | 'beep' | 'cowbell';
 
 type Voice = { freq: number; type: OscillatorType };
@@ -18,6 +20,11 @@ export function catchUp(lateSec: number, stepSec: number) {
 export function alignStart(leadMs: number, stepSec: number) {
   const raw = leadMs / 1000;
   if (raw >= 0) return { missed: 0, offset: raw };
+  // A target that is only a fraction of a step in the past (unlock took a
+  // little longer than the planned lead) must not inject a whole step: that
+  // turns a few ms of delay into an audible 465 ms jump and desyncs the step
+  // counter. Start now instead and let the drift governor clean up the phase.
+  if (-raw <= stepSec / 2) return { missed: 0, offset: 0 };
   const missed = Math.ceil(-raw / stepSec);
   return { missed, offset: raw + missed * stepSec };
 }
@@ -37,6 +44,15 @@ export class PrecisionMetronome {
   latencyOffsetMs = 0;
   get running() { return this.playing; }
   get currentStep() { return this.step; }
+  // Probe-only: the audio clock itself, so a run can be checked for the audio
+  // device running at a different rate than Date.now(), which no grid maths fixes.
+  clockNow() { return this.ctx ? this.ctx.currentTime : null; }
+  // Wall time of the grid boundary the next step belongs to. A guest that snaps
+  // its start to this lands on the room grid instead of mid-step.
+  gridNow() {
+    if (!this.ctx || !this.playing) return null;
+    return { step: this.step, timeMs: Date.now() + (this.nextTime - this.ctx.currentTime) * 1000 };
+  }
   alignStep(n: number) { this.step = n; }
   unlock(): Promise<void> {
     const w = window as unknown as { webkitAudioContext: typeof AudioContext };
@@ -83,8 +99,22 @@ export class PrecisionMetronome {
   start(atLocalMs: number, startStep = 0) {
     void this.unlock();
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running') return;
-    const { missed, offset } = alignStart(atLocalMs - Date.now(), this.stepSeconds);
+    if (!ctx || ctx.state !== 'running') return { missed: -1, next: 0 };
+    const leadMs = atLocalMs - Date.now();
+    const stepSec = this.stepSeconds;
+    const { missed, offset } = alignStart(leadMs, stepSec);
+    if (probeOn()) {
+      probePoint('alignStart', {
+        role: 0,
+        leadMs,
+        stepSecMs: stepSec * 1000,
+        missed,
+        offsetMs: offset * 1000,
+        startStep,
+        newStep: startStep + missed,
+        atLocalMinusNow: atLocalMs - Date.now(),
+      });
+    }
     this.step = startStep + missed;
     this.nextTime = ctx.currentTime + offset;
     this.queue = [];
@@ -92,6 +122,7 @@ export class PrecisionMetronome {
     this.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(function () { postMessage(0); }, 20);'], { type: 'application/javascript' })));
     this.worker.onmessage = this.schedule;
     this.schedule();
+    return { missed, next: Date.now() + (this.nextTime - ctx.currentTime) };
   }
   rebase(deltaMs: number) {
     if (!this.playing || deltaMs === 0) return;

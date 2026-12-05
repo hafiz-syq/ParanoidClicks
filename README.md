@@ -37,6 +37,16 @@ npm run dev            # http://127.0.0.1:5173
    - `503` → `DATABASE_URL` is missing for that environment.
    - `500` → Neon is unreachable or the schema could not be created.
 
+### Stale room cleanup
+
+`vercel.json` registers a daily Vercel Cron (`0 4 * * *`) that calls
+`GET /api/prune`; it deletes rooms whose `updated_at` is older than
+`ROOM_TTL_HOURS` (default 24, clamped to 30 days), so a reused 4-character code
+reads as a fresh room instead of an old session still marked playing. Add
+`CRON_SECRET` for Production to require `Authorization: Bearer <secret>`; leave
+it unset and the endpoint stays open but can still only delete already-expired
+rooms. `created_at` records when a code was first claimed.
+
 ### Deploying from the CLI instead of the dashboard
 
 `vercel build` / `vercel --yes` derive the project name from the local folder

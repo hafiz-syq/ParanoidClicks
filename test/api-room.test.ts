@@ -5,8 +5,9 @@ const fake = vi.hoisted(() => {
     exists: true,
     denyCreate: false,
     broken: false,
+    missingCreatedAt: false,
     version: 0,
-    rooms: new Map<string, unknown>(),
+    rooms: new Map<string, { session: unknown; editKey: string }>(),
     queries: [] as string[],
   };
   const missingTable = () =>
@@ -22,14 +23,30 @@ const fake = vi.hoisted(() => {
     }
     if (!state.exists) return Promise.reject(missingTable());
     if (text.startsWith('create index')) return Promise.resolve([]);
+    if (text.startsWith('alter table')) {
+      if (text.includes('created_at')) state.missingCreatedAt = false;
+      return Promise.resolve([]);
+    }
+    if (state.missingCreatedAt) {
+      return Promise.reject(
+        Object.assign(new Error('column "created_at" does not exist'), { code: '42703' }),
+      );
+    }
     if (text.startsWith('select')) {
       const code = String(values[0]);
-      const session = state.rooms.get(code);
-      return Promise.resolve(session === undefined ? [] : [{ session, version: state.version }]);
+      const entry = state.rooms.get(code);
+      return Promise.resolve(entry === undefined ? [] : [{ session: entry.session, version: state.version }]);
     }
     if (text.startsWith('insert')) {
       const code = String(values[0]);
-      state.rooms.set(code, JSON.parse(String(values[1]).replace(/::jsonb$/, '')));
+      const editKey = String(values[2] ?? '');
+      const existing = state.rooms.get(code);
+      // Mirrors the handler's on-conflict guard: a room keeps its first key.
+      if (existing && existing.editKey !== editKey) return Promise.resolve([]);
+      state.rooms.set(code, {
+        session: JSON.parse(String(values[1]).replace(/::jsonb$/, '')),
+        editKey: existing?.editKey || editKey,
+      });
       state.version += 1;
       return Promise.resolve([{ version: state.version }]);
     }
@@ -44,14 +61,20 @@ const base = 'http://local/api/room';
 let handler: (request: Request) => Promise<Response>;
 
 const get = (query: string) => handler(new Request(`${base}?${query}`));
-const post = (query: string, body: unknown) =>
-  handler(new Request(`${base}?${query}`, { method: 'POST', body: JSON.stringify(body) }));
+const KEY = 'ab'.repeat(16);
+const post = (query: string, body: unknown, key: string | null = KEY) =>
+  handler(new Request(`${base}?${query}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: key ? { 'x-edit-key': key } : {},
+  }));
 
 beforeEach(async () => {
   process.env.DATABASE_URL = 'postgresql://user:pass@host/db?sslmode=require';
   fake.state.exists = true;
   fake.state.denyCreate = false;
   fake.state.broken = false;
+  fake.state.missingCreatedAt = false;
   fake.state.version = 0;
   fake.state.rooms.clear();
   fake.state.queries = [];
@@ -88,6 +111,15 @@ describe('api/room', () => {
     expect((await response.json()).version).toBe(0);
     expect(fake.state.queries.some((query) => query.startsWith('create table'))).toBe(true);
     expect(fake.state.queries.some((query) => query.startsWith('create index'))).toBe(true);
+    expect(fake.state.queries.find((query) => query.startsWith('create table'))).toContain('created_at');
+  });
+
+  it('migrates an older table until created_at exists', async () => {
+    fake.state.missingCreatedAt = true;
+    const response = await get('room=AB12&version=-1');
+    expect(response.status).toBe(200);
+    expect(fake.state.queries.some((query) => query.includes('created_at'))).toBe(true);
+    expect(fake.state.missingCreatedAt).toBe(false);
   });
 
   it('reports 500 when the database cannot be reached', async () => {
@@ -106,8 +138,29 @@ describe('api/room', () => {
   it('stores the session exactly as pushed so the host owns the clock conversion', async () => {
     const stepTimeMs = Date.now();
     await post('room=AB12', { session: { bpm: 120, playing: true, step: 3, stepTimeMs, startAtHostMs: stepTimeMs } });
-    const stored = fake.state.rooms.get('AB12') as { stepTimeMs: number; startAtHostMs: number };
+    const stored = fake.state.rooms.get('AB12')?.session as { stepTimeMs: number; startAtHostMs: number };
     expect(stored.stepTimeMs).toBe(stepTimeMs);
     expect(stored.startAtHostMs).toBe(stepTimeMs);
+  });
+
+  it('rejects a write without the host edit key', async () => {
+    const response = await post('room=AB12', { session: { bpm: 120 } }, null);
+    expect(response.status).toBe(403);
+    expect(fake.state.rooms.has('AB12')).toBe(false);
+  });
+
+  it('keeps the key claimed by the first write and refuses another one', async () => {
+    expect((await post('room=AB12', { session: { bpm: 120 } })).status).toBe(200);
+    const hijack = await post('room=AB12', { session: { bpm: 300 } }, 'cd'.repeat(16));
+    expect(hijack.status).toBe(403);
+    const stored = fake.state.rooms.get('AB12')?.session as { bpm: number };
+    expect(stored.bpm).toBe(120);
+  });
+
+  it('still reads a room without a key', async () => {
+    await post('room=AB12', { session: { protocol: 2, bpm: 120 } });
+    const response = await get('room=AB12&version=-1');
+    expect(response.status).toBe(200);
+    expect((await response.json()).session.protocol).toBe(2);
   });
 });

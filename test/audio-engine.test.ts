@@ -12,17 +12,20 @@ it('lands on the next step boundary when the anchor is already past', () => {
   expect(late.offset).toBeCloseTo(0, 5);
 
   const slight = alignStart(-100, stepSec);
-  expect(slight.missed).toBe(1);
-  expect(slight.offset).toBeCloseTo(0.4, 5);
+  // Sub-half-step lateness starts now instead of injecting a whole step.
+  expect(slight.missed).toBe(0);
+  expect(slight.offset).toBe(0);
 });
 
 it('never returns an offset of a whole step worth of wait', () => {
-  for (const leadMs of [-4200, -1900, -600, -120]) {
+  for (const leadMs of [-4200, -1900, -600]) {
     const { missed, offset } = alignStart(leadMs, 0.484);
     expect(offset).toBeGreaterThanOrEqual(0);
     expect(offset).toBeLessThan(0.484);
     expect(missed).toBeGreaterThan(0);
   }
+  // A tiny negative lead no longer injects a step.
+  expect(alignStart(-120, 0.484)).toEqual({ missed: 0, offset: 0 });
 });
 
 it('ignores jitter smaller than half a step', () => {

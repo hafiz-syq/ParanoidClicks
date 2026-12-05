@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { isForeignProtocol } from '../lib/protocol';
+import { useDrift } from '../lib/useDrift';
 import { useEngine } from '../lib/useEngine';
+import { useRebase } from '../lib/useRebase';
 import { useRoomSync } from '../lib/useRoomSync';
+import { useStartPlan } from '../lib/useStartPlan';
 import { useWakeLock } from '../lib/useWakeLock';
 import ControlDeck from './ControlDeck';
 import LedMatrix from './LedMatrix';
@@ -10,13 +14,14 @@ import TransportBar from './TransportBar';
 import UnlockOverlay from './UnlockOverlay';
 type Props = { room: string; isHost: boolean };
 export default function RoomView({ room, isHost }: Props) {
-  const { engine, led, unlocked, engage } = useEngine();
-  const { session, offset, locked, transport, linkLost, patch, start, stop, synchronize } = useRoomSync(room, isHost, () => ({ step: engine.currentStep, timeMs: Date.now() }));
+  const { engine, led, unlocked, engage } = useEngine(isHost);
+  const { session, offset, locked, transport, linkLost, patch, start, stop, synchronize } = useRoomSync(room, isHost, () => engine.gridNow() ?? { step: engine.currentStep, timeMs: Date.now() });
   const wake = useWakeLock();
   const [strobe, setStrobe] = useState(false);
   const [flashOn, setFlashOn] = useState(false);
-  const lastOffset = useRef(offset);
   const anchor = useRef('');
+  const anchorMs = session.startAtHostMs + (isHost ? 0 : offset);
+  const drift = useDrift(engine, anchorMs, session.playing);
   useEffect(() => {
     engine.bpm = session.bpm;
     engine.beatsPerBar = session.beatsPerBar;
@@ -27,35 +32,8 @@ export default function RoomView({ room, isHost }: Props) {
     const ss = 60 / session.bpm / session.subdivision, al = session.stepTimeMs + offset;
     engine.alignStep((session.step ?? 0) + Math.max(0, Math.floor((Date.now() - al) / 1000 / ss)));
     }, [engine, session.bpm, session.beatsPerBar, session.subdivision, session.step, session.stepTimeMs, isHost, offset]);
-  useEffect(() => {
-    if (!session.playing) {
-      engine.stop();
-      return;
-    }
-    if (!unlocked && !isHost) return;
-    let cancelled = false;
-    const stepSec = 60 / session.bpm / session.subdivision;
-    let startAtLocal = session.startAtHostMs + (isHost ? 0 : offset);
-    let startStep = 0;
-    if (!isHost && session.step !== undefined && session.stepTimeMs) {
-      const al = session.stepTimeMs + offset, el = Date.now() - al;
-      const es = Math.max(0, Math.floor(el / 1000 / stepSec)), ls = Math.ceil(0.2 / stepSec);
-      startStep = (session.step ?? 0) + es + ls;
-      startAtLocal = al + (es + ls) * stepSec * 1000;
-    }
-    void engine.unlock().then(() => {
-      if (!cancelled) engine.start(startAtLocal, startStep);
-    });
-    return () => {
-      cancelled = true;
-      engine.stop();
-    };
-    }, [engine, session.playing, session.startAtHostMs, isHost, unlocked]);
-  useEffect(() => {
-    const prev = lastOffset.current;
-    lastOffset.current = offset;
-    if (prev !== offset && engine.running) engine.rebase(prev - offset);
-  }, [engine, offset]);
+  useStartPlan(engine, session, offset, isHost, unlocked);
+  useRebase(engine, offset, session.playing);
   useEffect(() => {
     if (!flashOn || !led.downbeat) return;
     setStrobe(true);
@@ -73,6 +51,7 @@ export default function RoomView({ room, isHost }: Props) {
         offset={offset}
         linkLost={linkLost}
         dbError={transport === 'DB ERROR'}
+        staleProtocol={isForeignProtocol(session)}
         localOnly={transport === 'LOCAL BUS'}
       />
       <main className="flex min-h-0 flex-1 flex-col">
@@ -91,6 +70,7 @@ export default function RoomView({ room, isHost }: Props) {
           isHost={isHost}
           locked={locked}
           wake={wake.active}
+          drift={drift}
           onToggleWake={wake.toggle}
           onResync={() => void synchronize()}
         />

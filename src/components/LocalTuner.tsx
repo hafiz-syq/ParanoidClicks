@@ -12,11 +12,12 @@ type Props = {
   isHost: boolean;
   locked: boolean;
   wake: boolean;
+  drift: number | null;
   onToggleWake: () => void;
   onResync: () => void;
 };
 
-export default function LocalTuner({ engine, isHost, locked, wake, onToggleWake, onResync }: Props) {
+export default function LocalTuner({ engine, isHost, locked, wake, drift, onToggleWake, onResync }: Props) {
   const [volume, setVolume] = useState(engine.volume);
   const [preset, setPreset] = useState<SoundPreset>(engine.preset);
   const [latency, setLatency] = useState(engine.latencyOffsetMs);
@@ -79,6 +80,14 @@ export default function LocalTuner({ engine, isHost, locked, wake, onToggleWake,
           onChange={(event) => changeLatency(Number(event.target.value))}
           className="mt-3 w-full accent-fire"
         />
+        <div className="mt-3 flex items-center justify-between border-t border-hairline pt-3">
+          <span className={label}>SYNC DRIFT // MS</span>
+          <span
+            className={`${value} ${isHost || drift === null ? 'text-muted' : Math.abs(drift) >= 50 ? 'text-fire' : 'text-lock'}`}
+          >
+            {isHost ? 'MASTER' : drift === null ? '—' : `${drift > 0 ? '+' : ''}${drift}`}
+          </span>
+        </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"

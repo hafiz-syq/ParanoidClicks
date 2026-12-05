@@ -18,9 +18,26 @@ const readCode = (value: unknown): string | null => {
 
 const isMissingTable = (err: unknown): boolean => {
   const e = err as { code?: string; message?: string } | null;
+  if (e?.code === '42703') return false; // missing column, not table
   if (e?.code === '42P01') return true;
   const msg = String(e?.message ?? err ?? '').toLowerCase();
-  return msg.includes('does not exist') && (msg.includes('rooms') || msg.includes('relation'));
+  // A missing column also says "does not exist", so require the table/relation
+  // wording and exclude anything that names a column.
+  return msg.includes('does not exist') && !msg.includes('column') &&
+    (msg.includes('relation') || msg.includes('table'));
+};
+
+const isMissingColumn = (err: unknown) => {
+  const e = err as { code?: string; message?: string } | null;
+  if (e?.code === '42703') return true;
+  const msg = String(e?.message ?? err ?? '').toLowerCase();
+  return msg.includes('does not exist') && msg.includes('column');
+};
+
+// Only the hash is stored, so a database dump does not hand out write access.
+const digest = async (value: string) => {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
 export default async function handler(request: Request): Promise<Response> {
@@ -54,15 +71,21 @@ export default async function handler(request: Request): Promise<Response> {
       if (typeof body?.session !== 'object' || body.session === null) {
         return json({ error: 'session required' }, 400);
       }
+      const key = request.headers.get('x-edit-key') ?? '';
+      if (!/^[a-f0-9]{32}$/i.test(key)) return json({ error: 'edit key required' }, 403);
       const rows = await sql`
-        insert into rooms (code, session, version, updated_at)
-        values (${code}, ${JSON.stringify(body.session)}::jsonb, 1, now())
+        insert into rooms (code, session, version, edit_key, created_at, updated_at)
+        values (${code}, ${JSON.stringify(body.session)}::jsonb, 1, ${await digest(key)}, now(), now())
         on conflict (code) do update
           set session = excluded.session,
               version = rooms.version + 1,
+              edit_key = coalesce(rooms.edit_key, excluded.edit_key),
               updated_at = now()
+          where rooms.edit_key is null or rooms.edit_key = excluded.edit_key
         returning version`;
-      const row = rows[0] as { version: number | string };
+      const row = rows[0] as { version: number | string } | undefined;
+      // No row updated means the room already belongs to another key.
+      if (!row) return json({ error: 'edit key rejected' }, 403);
       return json({ version: Number(row.version), session: null, serverNow: Date.now() });
     }
 
@@ -74,11 +97,20 @@ export default async function handler(request: Request): Promise<Response> {
   } catch (err) {
     if (isMissingTable(err)) {
       try {
-        await sql`create table if not exists rooms (code text primary key, session jsonb not null, version bigint not null default 0, updated_at timestamptz not null default now())`;
+        await sql`create table if not exists rooms (code text primary key, session jsonb not null, version bigint not null default 0, edit_key text, created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
         await sql`create index if not exists rooms_updated_at_idx on rooms (updated_at)`;
         return await run();
       } catch {
         return json({ error: 'database unavailable (schema auto-create failed)' }, 500);
+      }
+    }
+    if (isMissingColumn(err)) {
+      try {
+        await sql`alter table rooms add column if not exists edit_key text`;
+        await sql`alter table rooms add column if not exists created_at timestamptz not null default now()`;
+        return await run();
+      } catch {
+        return json({ error: 'database unavailable (schema migration failed)' }, 500);
       }
     }
     return json({ error: 'database unavailable (check Neon connection)' }, 500);

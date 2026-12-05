@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { calculateMedianOffset } from './clockSync';
+import { roomEditKey } from './editKey';
+import { probePoint } from './probe';
 import { openLink, type Link } from './realtime';
 import { DEFAULT_SESSION, type Session } from './roomTypes';
 import { useRoomPolling } from './useRoomPolling';
@@ -14,11 +16,12 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
   const [offset, setOffset] = useState(0);
   const [locked, setLocked] = useState(isHost);
   const [transport, setTransport] = useState('LINKING');
-  const [linkLost, setLinkLost] = useState(false);
+    const [linkLost, setLinkLost] = useState(false);
   const failures = useRef(0);
   const link = useRef<Link | null>(null);
   const version = useRef(0);
   const samples = useRef<number[]>([]);
+  const skew = useRef(0);
   const latest = useRef(session);
   latest.current = session;
   const sentPlaying = useRef(session.playing);
@@ -35,7 +38,7 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
       failures.current = 0; setLinkLost(false);
     };
     const open = () => {
-      void openLink(room).then((opened) => {
+      void openLink(room, isHost ? roomEditKey(room) : undefined, isHost).then((opened) => {
         attach(opened);
         if (!cancelled && opened.transport === 'DB ERROR') window.setTimeout(open, 3000);
       });
@@ -54,7 +57,10 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
       const wire = await link.current?.pull(version.current);
       if (!wire) return;
       samples.current = [...samples.current, wire.sample].slice(-SAMPLE_WINDOW);
-      setOffset(calculateMedianOffset(samples.current));
+      const next = calculateMedianOffset(samples.current);
+      probePoint('skew', { offset: next, delta: next - skew.current, sample: wire.sample, count: samples.current.length });
+      skew.current = next;
+      setOffset(next);
       setLocked(true);
       failures.current = 0; setLinkLost(false);
       if (wire.session && wire.version !== version.current) {
@@ -63,6 +69,8 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
       }
     } catch {
       if (link.current?.transport === 'LOCAL BUS') return;
+      // The host is the writer: a failed skew-poll must not drop its lock.
+      if (isHost) return;
       failures.current += 1;
       if (failures.current >= 3) { setLinkLost(true); setLocked(false); }
     }
@@ -108,6 +116,8 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
   const start = useCallback(() => patch({ playing: true, startAtHostMs: Date.now() + LEAD_MS }), [patch]);
   const stop = useCallback(() => patch({ playing: false }), [patch]);
   const synchronize = useCallback(() => pollOnce().catch(() => undefined), [pollOnce]);
+
+
 
   return { session, offset, locked, transport, linkLost, patch, start, stop, synchronize };
 }
