@@ -1,4 +1,3 @@
-import { probeOn, probePoint } from './probe';
 
 export type SoundPreset = 'wood' | 'beep' | 'cowbell';
 
@@ -103,18 +102,6 @@ export class PrecisionMetronome {
     const leadMs = atLocalMs - Date.now();
     const stepSec = this.stepSeconds;
     const { missed, offset } = alignStart(leadMs, stepSec);
-    if (probeOn()) {
-      probePoint('alignStart', {
-        role: 0,
-        leadMs,
-        stepSecMs: stepSec * 1000,
-        missed,
-        offsetMs: offset * 1000,
-        startStep,
-        newStep: startStep + missed,
-        atLocalMinusNow: atLocalMs - Date.now(),
-      });
-    }
     this.step = startStep + missed;
     this.nextTime = ctx.currentTime + offset;
     this.queue = [];

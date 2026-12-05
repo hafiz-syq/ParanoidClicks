@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { calculateMedianOffset } from './clockSync';
 import { roomEditKey } from './editKey';
-import { probePoint } from './probe';
 import { openLink, type Link } from './realtime';
 import { DEFAULT_SESSION, type Session } from './roomTypes';
 import { useRoomPolling } from './useRoomPolling';
@@ -58,7 +57,6 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
       if (!wire) return;
       samples.current = [...samples.current, wire.sample].slice(-SAMPLE_WINDOW);
       const next = calculateMedianOffset(samples.current);
-      probePoint('skew', { offset: next, delta: next - skew.current, sample: wire.sample, count: samples.current.length });
       skew.current = next;
       setOffset(next);
       setLocked(true);
