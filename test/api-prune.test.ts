@@ -79,11 +79,10 @@ describe('api/prune', () => {
     expect((await call()).status).toBe(503);
   });
 
-  it('reports zero pruned when the table does not exist yet', async () => {
+  it('reports 500 when the table does not exist (run db/schema.sql first)', async () => {
     fake.state.exists = false;
     const response = await call();
-    expect(response.status).toBe(200);
-    expect((await response.json()).pruned).toBe(0);
+    expect(response.status).toBe(500);
   });
 
   it('reports 500 when the database cannot be reached', async () => {

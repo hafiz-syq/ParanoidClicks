@@ -16,23 +16,6 @@ const readCode = (value: unknown): string | null => {
   return /^[A-Z0-9]{3,8}$/.test(code) ? code : null;
 };
 
-const isMissingTable = (err: unknown): boolean => {
-  const e = err as { code?: string; message?: string } | null;
-  if (e?.code === '42703') return false; // missing column, not table
-  if (e?.code === '42P01') return true;
-  const msg = String(e?.message ?? err ?? '').toLowerCase();
-  // A missing column also says "does not exist", so require the table/relation
-  // wording and exclude anything that names a column.
-  return msg.includes('does not exist') && !msg.includes('column') &&
-    (msg.includes('relation') || msg.includes('table'));
-};
-
-const isMissingColumn = (err: unknown) => {
-  const e = err as { code?: string; message?: string } | null;
-  if (e?.code === '42703') return true;
-  const msg = String(e?.message ?? err ?? '').toLowerCase();
-  return msg.includes('does not exist') && msg.includes('column');
-};
 
 // Only the hash is stored, so a database dump does not hand out write access.
 const digest = async (value: string) => {
@@ -103,25 +86,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   try {
     return await run();
-  } catch (err) {
-    if (isMissingTable(err)) {
-      try {
-        await sql`create table if not exists rooms (code text primary key, session jsonb not null, version bigint not null default 0, edit_key text, created_at timestamptz not null default now(), updated_at timestamptz not null default now())`;
-        await sql`create index if not exists rooms_updated_at_idx on rooms (updated_at)`;
-        return await run();
-      } catch {
-        return json({ error: 'database unavailable (schema auto-create failed)' }, 500);
-      }
-    }
-    if (isMissingColumn(err)) {
-      try {
-        await sql`alter table rooms add column if not exists edit_key text`;
-        await sql`alter table rooms add column if not exists created_at timestamptz not null default now()`;
-        return await run();
-      } catch {
-        return json({ error: 'database unavailable (schema migration failed)' }, 500);
-      }
-    }
-    return json({ error: 'database unavailable (check Neon connection)' }, 500);
+  } catch {
+    return json({ error: 'database unavailable (check Neon connection and schema)' }, 500);
   }
 }

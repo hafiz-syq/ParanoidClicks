@@ -8,6 +8,7 @@ create table if not exists rooms (
   code        text primary key,
   session     jsonb not null,
   version     bigint not null default 0,
+  edit_key    text,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );

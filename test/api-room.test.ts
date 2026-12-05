@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fake = vi.hoisted(() => {
   const state = {
     exists: true,
-    denyCreate: false,
     broken: false,
-    missingCreatedAt: false,
     version: 0,
     now: Date.now(),
     rooms: new Map<string, { session: unknown; editKey: string; updatedAt: number }>(),
@@ -17,22 +15,7 @@ const fake = vi.hoisted(() => {
     const text = strings.join('?').trim().toLowerCase();
     state.queries.push(text);
     if (state.broken) return Promise.reject(new Error('getaddrinfo ENOTFOUND host'));
-    if (text.startsWith('create table')) {
-      if (state.denyCreate) return Promise.reject(new Error('permission denied for schema public'));
-      state.exists = true;
-      return Promise.resolve([]);
-    }
     if (!state.exists) return Promise.reject(missingTable());
-    if (text.startsWith('create index')) return Promise.resolve([]);
-    if (text.startsWith('alter table')) {
-      if (text.includes('created_at')) state.missingCreatedAt = false;
-      return Promise.resolve([]);
-    }
-    if (state.missingCreatedAt) {
-      return Promise.reject(
-        Object.assign(new Error('column "created_at" does not exist'), { code: '42703' }),
-      );
-    }
     if (text.startsWith('select')) {
       const code = String(values[0]);
       const entry = state.rooms.get(code);
@@ -77,9 +60,7 @@ const post = (query: string, body: unknown, key: string | null = KEY) =>
 beforeEach(async () => {
   process.env.DATABASE_URL = 'postgresql://user:pass@host/db?sslmode=require';
   fake.state.exists = true;
-  fake.state.denyCreate = false;
   fake.state.broken = false;
-  fake.state.missingCreatedAt = false;
   fake.state.version = 0;
   fake.state.now = Date.now();
   fake.state.rooms.clear();
@@ -110,33 +91,14 @@ describe('api/room', () => {
     expect(body.session).toEqual({ bpm: 120, playing: false });
   });
 
-  it('auto-creates a missing table and retries once', async () => {
+  it('reports 500 when the table is missing (run db/schema.sql first)', async () => {
     fake.state.exists = false;
-    const response = await get('room=AB12&version=-1');
-    expect(response.status).toBe(200);
-    expect((await response.json()).version).toBe(0);
-    expect(fake.state.queries.some((query) => query.startsWith('create table'))).toBe(true);
-    expect(fake.state.queries.some((query) => query.startsWith('create index'))).toBe(true);
-    expect(fake.state.queries.find((query) => query.startsWith('create table'))).toContain('created_at');
-  });
-
-  it('migrates an older table until created_at exists', async () => {
-    fake.state.missingCreatedAt = true;
-    const response = await get('room=AB12&version=-1');
-    expect(response.status).toBe(200);
-    expect(fake.state.queries.some((query) => query.includes('created_at'))).toBe(true);
-    expect(fake.state.missingCreatedAt).toBe(false);
-  });
-
-  it('reports 500 when the database cannot be reached', async () => {
-    fake.state.broken = true;
     const response = await get('room=AB12&version=-1');
     expect(response.status).toBe(500);
   });
 
-  it('reports 500 when the schema cannot be created', async () => {
-    fake.state.exists = false;
-    fake.state.denyCreate = true;
+  it('reports 500 when the database cannot be reached', async () => {
+    fake.state.broken = true;
     const response = await get('room=AB12&version=-1');
     expect(response.status).toBe(500);
   });

@@ -25,15 +25,6 @@ const authorized = (request: Request) => {
   return !secret || request.headers.get('authorization') === `Bearer ${secret}`;
 };
 
-const isMissingTable = (err: unknown) => {
-  const e = err as { code?: string; message?: string } | null;
-  if (e?.code === '42703') return false;
-  if (e?.code === '42P01') return true;
-  const msg = String(e?.message ?? err ?? '').toLowerCase();
-  return msg.includes('does not exist') && !msg.includes('column') &&
-    (msg.includes('relation') || msg.includes('table'));
-};
-
 // Rooms are the only durable state, and a 4-character code is easy to reuse:
 // an untouched row would let a later guest join whatever it was playing. A code
 // whose row is deleted simply reads as a fresh room (version 0, no session).
@@ -52,8 +43,7 @@ export default async function handler(request: Request): Promise<Response> {
       where updated_at < now() - make_interval(hours => ${Math.round(hours)}::int)
       returning code`;
     return json({ pruned: rows.length, ttlHours: hours, serverNow: Date.now() });
-  } catch (err) {
-    if (isMissingTable(err)) return json({ pruned: 0, ttlHours: hours, serverNow: Date.now() });
-    return json({ error: 'database unavailable (check Neon connection)' }, 500);
+  } catch {
+    return json({ error: 'database unavailable (check Neon connection and schema)' }, 500);
   }
 }

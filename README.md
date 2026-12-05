@@ -18,8 +18,9 @@ npm run dev            # http://127.0.0.1:5173
 
 1. Create a free project at [neon.tech](https://neon.tech) — no card required.
 2. Copy the connection string (`postgresql://...?...sslmode=require`).
-3. Optional: run [`db/schema.sql`](db/schema.sql) in the Neon SQL Editor. The Edge
-   Function creates the `rooms` table and its index on first use if it is missing.
+3. Run [`db/schema.sql`](db/schema.sql) in the Neon SQL Editor before deploying.
+   The Edge Function no longer auto-creates tables; the schema file is the
+   single source of truth.
 4. Put it in `.env` as `DATABASE_URL` for local development.
 
 ## Vercel deployment
