@@ -7,7 +7,8 @@ const fake = vi.hoisted(() => {
     broken: false,
     missingCreatedAt: false,
     version: 0,
-    rooms: new Map<string, { session: unknown; editKey: string }>(),
+    now: Date.now(),
+    rooms: new Map<string, { session: unknown; editKey: string; updatedAt: number }>(),
     queries: [] as string[],
   };
   const missingTable = () =>
@@ -41,11 +42,15 @@ const fake = vi.hoisted(() => {
       const code = String(values[0]);
       const editKey = String(values[2] ?? '');
       const existing = state.rooms.get(code);
-      // Mirrors the handler's on-conflict guard: a room keeps its first key.
-      if (existing && existing.editKey !== editKey) return Promise.resolve([]);
+      const stale = existing !== undefined && state.now - existing.updatedAt > 60 * 60 * 1000;
+      // Mirrors the handler's on-conflict guard: a room keeps its first key,
+      // unless it has been untouched for an hour, in which case it can be
+      // reclaimed by any valid key (host lost localStorage).
+      if (existing && existing.editKey !== editKey && !stale) return Promise.resolve([]);
       state.rooms.set(code, {
         session: JSON.parse(String(values[1]).replace(/::jsonb$/, '')),
-        editKey: existing?.editKey || editKey,
+        editKey: stale ? editKey : (existing?.editKey || editKey),
+        updatedAt: state.now,
       });
       state.version += 1;
       return Promise.resolve([{ version: state.version }]);
@@ -76,6 +81,7 @@ beforeEach(async () => {
   fake.state.broken = false;
   fake.state.missingCreatedAt = false;
   fake.state.version = 0;
+  fake.state.now = Date.now();
   fake.state.rooms.clear();
   fake.state.queries = [];
   handler = (await import('../api/room')).default;
@@ -151,6 +157,28 @@ describe('api/room', () => {
 
   it('keeps the key claimed by the first write and refuses another one', async () => {
     expect((await post('room=AB12', { session: { bpm: 120 } })).status).toBe(200);
+    const hijack = await post('room=AB12', { session: { bpm: 300 } }, 'cd'.repeat(16));
+    expect(hijack.status).toBe(403);
+    const stored = fake.state.rooms.get('AB12')?.session as { bpm: number };
+    expect(stored.bpm).toBe(120);
+  });
+
+  it('reclaims a stale room (host lost localStorage) with a new key', async () => {
+    // First host claims the room.
+    expect((await post('room=AB12', { session: { bpm: 120 } })).status).toBe(200);
+    // Simulate an hour of inactivity.
+    fake.state.now += 60 * 60 * 1000 + 1;
+    // A new key (host lost localStorage) can now reclaim the room.
+    const reclaim = await post('room=AB12', { session: { bpm: 200 } }, 'cd'.repeat(16));
+    expect(reclaim.status).toBe(200);
+    const stored = fake.state.rooms.get('AB12')?.session as { bpm: number };
+    expect(stored.bpm).toBe(200);
+  });
+
+  it('does not reclaim an active room even with a different key', async () => {
+    expect((await post('room=AB12', { session: { bpm: 120 } })).status).toBe(200);
+    // Only 5 minutes later — room is still active.
+    fake.state.now += 5 * 60 * 1000;
     const hijack = await post('room=AB12', { session: { bpm: 300 } }, 'cd'.repeat(16));
     expect(hijack.status).toBe(403);
     const stored = fake.state.rooms.get('AB12')?.session as { bpm: number };

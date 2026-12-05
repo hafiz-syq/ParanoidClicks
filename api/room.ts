@@ -73,15 +73,24 @@ export default async function handler(request: Request): Promise<Response> {
       }
       const key = request.headers.get('x-edit-key') ?? '';
       if (!/^[a-f0-9]{32}$/i.test(key)) return json({ error: 'edit key required' }, 403);
+      const keyHash = await digest(key);
+      // A room that has not been touched for RECLAIM_HOURS can be reclaimed by
+      // any valid key, so a host that lost localStorage (cleared cookies, new
+      // device) is not locked out forever. Active rooms keep their owner.
       const rows = await sql`
         insert into rooms (code, session, version, edit_key, created_at, updated_at)
-        values (${code}, ${JSON.stringify(body.session)}::jsonb, 1, ${await digest(key)}, now(), now())
+        values (${code}, ${JSON.stringify(body.session)}::jsonb, 1, ${keyHash}, now(), now())
         on conflict (code) do update
           set session = excluded.session,
               version = rooms.version + 1,
-              edit_key = coalesce(rooms.edit_key, excluded.edit_key),
+              edit_key = case
+                when rooms.updated_at < now() - interval '1 hour' then excluded.edit_key
+                else coalesce(rooms.edit_key, excluded.edit_key)
+              end,
               updated_at = now()
-          where rooms.edit_key is null or rooms.edit_key = excluded.edit_key
+          where rooms.edit_key is null
+             or rooms.edit_key = excluded.edit_key
+             or rooms.updated_at < now() - interval '1 hour'
         returning version`;
       const row = rows[0] as { version: number | string } | undefined;
       // No row updated means the room already belongs to another key.

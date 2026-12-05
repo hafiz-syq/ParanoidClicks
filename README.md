@@ -47,6 +47,18 @@ reads as a fresh room instead of an old session still marked playing. Add
 it unset and the endpoint stays open but can still only delete already-expired
 rooms. `created_at` records when a code was first claimed.
 
+### Edit key recovery
+
+Every room is write-locked by a 32-hex edit key generated in the host's browser
+and stored in `localStorage` (`pc-edit-<ROOM>`). Guests can read without it.
+If the host clears storage (or opens the room on a new device), the key is lost
+and writes return 403. Recovery: a room that has not been touched for 1 hour
+is considered abandoned and can be reclaimed by any valid key, so the host can
+simply reload the page and start again. Active rooms (pushed within the last
+hour) keep their original owner to prevent hijacking. The 1-hour threshold
+matches the natural pause between sessions; if you need a faster reclaim,
+lower the `interval '1 hour'` in `api/room.ts`.
+
 ### Deploying from the CLI instead of the dashboard
 
 `vercel build` / `vercel --yes` derive the project name from the local folder
