@@ -21,3 +21,15 @@ export function roomEditKey(room: string): string {
   }
   return value;
 }
+
+// Import a key from another device (e.g. pasted from clipboard).
+// Returns true if the key was valid and stored.
+export function importEditKey(room: string, key: string): boolean {
+  if (!/^[a-f0-9]{32}$/i.test(key)) return false;
+  try {
+    localStorage.setItem(stored(room), key);
+  } catch {
+    return false;
+  }
+  return true;
+}

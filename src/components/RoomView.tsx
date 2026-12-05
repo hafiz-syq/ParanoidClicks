@@ -6,6 +6,7 @@ import { useRoomSync } from '../lib/useRoomSync';
 import { useStartPlan } from '../lib/useStartPlan';
 import { useWakeLock } from '../lib/useWakeLock';
 import ControlDeck from './ControlDeck';
+import EditKeyPanel from './EditKeyPanel';
 import LedMatrix from './LedMatrix';
 import LocalTuner from './LocalTuner';
 import RoomHeader from './RoomHeader';
@@ -79,6 +80,7 @@ export default function RoomView({ room, isHost }: Props) {
         disabled={!isHost}
         onToggle={session.playing ? stop : start}
       />
+      <EditKeyPanel room={room} isHost={isHost} />
       <div className="flex shrink-0 items-center justify-between border-t border-hairline px-4 py-2">
         <button
           type="button"
