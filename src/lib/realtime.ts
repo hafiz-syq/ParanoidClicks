@@ -90,7 +90,7 @@ const probe = async (room: string): Promise<{ status: number; wire: Wire | null 
 
 // Warm up the skew estimate with several samples so a host does not publish
 // its first boundary with a single noisy (RTT/2) offset measurement.
-const warmupSkew = async (room: string, samples = 5): Promise<{ wire: Wire; skews: number[] } | null> => {
+const warmupSkew = async (room: string, samples = 3): Promise<{ wire: Wire; skews: number[] } | null> => {
   const skews: number[] = [];
   let last: Wire | null = null;
   for (let i = 0; i < samples; i++) {
