@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import type { PrecisionMetronome } from './audioEngine';
-import { probePoint } from './probe';
 import { governorShift } from './rebasePlan';
 
 const DRIFT_SAMPLE_MS = 1000;
@@ -32,7 +31,6 @@ export function useRebase(engine: PrecisionMetronome, _offset: number, active: b
       const sorted = [...history.current].sort((a, b) => a - b);
       const settled = sorted[Math.floor((sorted.length - 1) / 2)];
       const shift = governorShift(settled);
-      probePoint('drift', { drift, settled, shift, step: grid.step, grid: grid.timeMs, wall: Date.now() });
       if (shift) engine.rebase(shift);
     }, DRIFT_SAMPLE_MS);
     return () => window.clearInterval(id);

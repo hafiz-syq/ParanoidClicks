@@ -16,7 +16,7 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
   const [locked, setLocked] = useState(isHost);
   const [transport, setTransport] = useState('LINKING');
   const [keyLost, setKeyLost] = useState(false);
-    const [linkLost, setLinkLost] = useState(false);
+  const [linkLost, setLinkLost] = useState(false);
   const failures = useRef(0);
   const link = useRef<Link | null>(null);
   const version = useRef(0);
@@ -119,8 +119,6 @@ export function useRoomSync(room: string, isHost: boolean, getAnchor?: () => { s
   const start = useCallback(() => patch({ playing: true, startAtHostMs: Date.now() + LEAD_MS }), [patch]);
   const stop = useCallback(() => patch({ playing: false }), [patch]);
   const synchronize = useCallback(() => pollOnce().catch(() => undefined), [pollOnce]);
-
-
 
   return { session, offset, locked, transport, linkLost, keyLost, patch, start, stop, synchronize };
 }

@@ -43,9 +43,6 @@ export class PrecisionMetronome {
   latencyOffsetMs = 0;
   get running() { return this.playing; }
   get currentStep() { return this.step; }
-  // Probe-only: the audio clock itself, so a run can be checked for the audio
-  // device running at a different rate than Date.now(), which no grid maths fixes.
-  clockNow() { return this.ctx ? this.ctx.currentTime : null; }
   // Wall time of the grid boundary the next step belongs to. A guest that snaps
   // its start to this lands on the room grid instead of mid-step.
   gridNow() {
