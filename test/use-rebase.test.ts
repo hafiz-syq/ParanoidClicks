@@ -66,13 +66,14 @@ describe('useRebase drift governor', () => {
     expect(total).toBeLessThan(90);
   });
 
-  it('re-anchors instead of correcting when the grid is rebuilt', async () => {
+  it('absorbs a sudden grid jump via the median filter (no re-anchor needed)', async () => {
     const stub = makeStub(0);
     renderHook(() => useRebase(stub.engine, -800, true));
     await step(1000);
     stub.advance(1000);
     await step(1000);
-    // A restart moves the grid by two steps; that is not clock drift.
+    // A restart moves the grid by two steps; the median window of 3 absorbs
+    // the single outlier, so no correction is applied and no re-anchor occurs.
     stub.jump(2 * STEP_MS + 40);
     stub.advance(1000);
     await step(1000);
