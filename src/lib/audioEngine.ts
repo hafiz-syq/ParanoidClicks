@@ -56,7 +56,11 @@ export class PrecisionMetronome {
   unlock(): Promise<void> {
     const w = window as unknown as { webkitAudioContext: typeof AudioContext };
     this.ctx ??= new (window.AudioContext ?? w.webkitAudioContext)();
-    return this.ctx.state === 'suspended' ? this.ctx.resume() : Promise.resolve();
+    // iOS Safari can put the context into "interrupted" (not just "suspended")
+    // when the screen locks or a call arrives; resume() handles both.
+    return this.ctx.state === 'suspended' || this.ctx.state === 'interrupted'
+      ? this.ctx.resume()
+      : Promise.resolve();
   }
   private get stepSeconds() { return 60 / this.bpm / this.subdivision; }
   private get audibleLatency() { return (this.ctx?.baseLatency || 0) + (this.ctx?.outputLatency || 0); }
