@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openLink } from '../src/lib/realtime';
-import { PROTOCOL } from '../src/lib/roomTypes';
 
 const NOW = 1_000_000;
 const SERVER_NOW = NOW - 600;
-const session = { protocol: PROTOCOL, bpm: 120, beatsPerBar: 4, subdivision: 1, playing: true, startAtHostMs: 500_000, step: 3, stepTimeMs: 499_000 };
+const session = { bpm: 120, beatsPerBar: 4, subdivision: 1, playing: true, startAtHostMs: 500_000, step: 3, stepTimeMs: 499_000 };
 
 const respond = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
@@ -40,10 +39,9 @@ describe('openLink', () => {
   it('converts the anchor with the skew measured on the open response', async () => {
     const link = await openLink('AB12');
     expect(await link.push(session)).toBe(true);
-    const sent = (bodies[0] as { session: { protocol: number; startAtHostMs: number; stepTimeMs: number } }).session;
+    const sent = (bodies[0] as { session: { startAtHostMs: number; stepTimeMs: number } }).session;
     expect(sent.startAtHostMs).toBe(500_000 - 600);
     expect(sent.stepTimeMs).toBe(499_000 - 600);
-    expect(sent.protocol).toBe(PROTOCOL);
     link.close();
   });
 

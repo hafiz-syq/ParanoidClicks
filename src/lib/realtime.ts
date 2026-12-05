@@ -1,5 +1,4 @@
 import type { Session } from './roomTypes';
-import { PROTOCOL } from './roomTypes';
 
 export type Wire = { version: number; session: Session | null; serverNow: number };
 
@@ -47,7 +46,7 @@ const openHttp = (room: string, seed: Wire, editKey?: string, initialSkewSamples
       const response = await fetch(endpoint(room), {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(editKey ? { 'x-edit-key': editKey } : {}) },
-        body: JSON.stringify({ session: { ...session, protocol: PROTOCOL, stepTimeMs: toServer(session.stepTimeMs), startAtHostMs: toServer(session.startAtHostMs) } }),
+        body: JSON.stringify({ session: { ...session, stepTimeMs: toServer(session.stepTimeMs), startAtHostMs: toServer(session.startAtHostMs) } }),
       });
       if (!response.ok) return false;
       take((await response.json()) as Wire);

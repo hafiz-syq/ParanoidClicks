@@ -1,10 +1,4 @@
-// Bumped whenever the meaning of an anchor field changes for readers. Session
-// version 2 stores startAtHostMs/stepTimeMs in server epoch; before that they
-// were read as the host's own clock, which a stale tab cannot detect on its own.
-export const PROTOCOL = 2;
-
 export type Session = {
-  protocol: number;
   bpm: number;
   beatsPerBar: number;
   subdivision: number;
@@ -15,7 +9,6 @@ export type Session = {
 };
 
 export const DEFAULT_SESSION: Session = {
-  protocol: PROTOCOL,
   bpm: 120,
   beatsPerBar: 4,
   subdivision: 1,

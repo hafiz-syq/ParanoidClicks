@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { isForeignProtocol } from '../lib/protocol';
 import { useDrift } from '../lib/useDrift';
 import { useEngine } from '../lib/useEngine';
 import { useRebase } from '../lib/useRebase';
@@ -51,7 +50,6 @@ export default function RoomView({ room, isHost }: Props) {
         offset={offset}
         linkLost={linkLost}
         dbError={transport === 'DB ERROR'}
-        staleProtocol={isForeignProtocol(session)}
         localOnly={transport === 'LOCAL BUS'}
       />
       <main className="flex min-h-0 flex-1 flex-col">

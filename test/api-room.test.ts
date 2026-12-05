@@ -186,9 +186,9 @@ describe('api/room', () => {
   });
 
   it('still reads a room without a key', async () => {
-    await post('room=AB12', { session: { protocol: 2, bpm: 120 } });
+    await post('room=AB12', { session: { bpm: 120 } });
     const response = await get('room=AB12&version=-1');
     expect(response.status).toBe(200);
-    expect((await response.json()).session.protocol).toBe(2);
+    expect((await response.json()).session.bpm).toBe(120);
   });
 });

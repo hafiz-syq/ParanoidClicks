@@ -9,13 +9,12 @@ type Props = {
   offset: number;
   linkLost?: boolean;
   dbError?: boolean;
-  staleProtocol?: boolean;
   localOnly: boolean;
 };
 
 const label = 'text-[9px] font-semibold uppercase tracking-[0.15em] text-muted';
 
-export default function RoomHeader({ room, isHost, transport, locked, offset, linkLost = false, dbError = false, staleProtocol = false, localOnly }: Props) {
+export default function RoomHeader({ room, isHost, transport, locked, offset, linkLost = false, dbError = false, localOnly }: Props) {
   const role = isHost ? 'HOST // MASTER CLOCK' : linkLost ? 'GUEST // LINK LOST' : dbError ? 'GUEST // DB ERROR' : locked ? 'GUEST // SYNCED UNIT' : 'GUEST // NO CLOCK';
   const dot = dbError || linkLost ? 'bg-fire' : localOnly ? 'bg-amber' : locked ? 'bg-lock' : 'bg-fire';
 
@@ -48,20 +47,6 @@ export default function RoomHeader({ room, isHost, transport, locked, offset, li
           </p>
         </div>
       </div>
-      {staleProtocol && (
-        <div className="flex items-center gap-3 border-t border-fire bg-well px-4 py-1.5">
-          <p className="min-w-0 flex-1 text-[9px] font-semibold uppercase leading-tight tracking-[0.12em] text-fire">
-            SYNC PROTOCOL MISMATCH // ANCHOR MAY BE WRONG · RELOAD THIS TAB
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="shrink-0 border border-fire px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-fire active:translate-y-[1px]"
-          >
-            RELOAD
-          </button>
-        </div>
-      )}
       {dbError && (
         <div className="border-t border-fire bg-well px-4 py-1.5">
           <p className="text-[9px] font-semibold uppercase leading-tight tracking-[0.12em] text-fire">
