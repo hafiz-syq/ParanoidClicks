@@ -48,34 +48,24 @@ export function useStartPlan(
       const plan = planStart(now, anchorMs, live.bpm, live.subdivision, head);
       probePoint('start', {
         role: isHost ? 1 : 0,
-        lead: plan.at - now,
         index: plan.step,
         grid: plan.at,
         stepMs: (60 / live.bpm / live.subdivision) * 1000,
         head: head?.at ? now - head.at : 0,
         unlock: now - requested,
-        anchorAge: now - anchorMs,
-        // startAtLocal is the room anchor in this device's wall clock.
         startAtLocal: anchorMs - now,
-        // nextStepTime is the grid boundary the engine will be told to start on.
-        nextStepTime: plan.at - now,
-                  offset: liveOffset,
-          startAtHostMs: live.startAtHostMs,
-        });
+        offset: liveOffset,
+        startAtHostMs: live.startAtHostMs,
+      });
       const run = engine.start(plan.at, plan.step);
       const post = engine.gridNow();
       probePoint('postStart', {
         role: isHost ? 1 : 0,
         step: post ? post.step : engine.currentStep,
         nextTime: post ? post.timeMs : run.next,
-        nextTimeMinusNow: (post ? post.timeMs : run.next) - Date.now(),
-        engineClockMs: Math.round((engine.clockNow() ?? 0) * 1000),
         missed: run.missed,
-        // alignStart result as executed: missed steps and the wall lead it kept.
-        alignMissed: run.missed,
         alignOffsetMs: run.next - Date.now(),
         startAtLocal: anchorMs - now,
-        nextStepTime: plan.at - now,
       });
       probePoint('grid', { role: isHost ? 1 : 0, next: run.next - Date.now(), missed: run.missed, step: engine.currentStep });
     });
