@@ -48,9 +48,9 @@ export function useStartPlan(
     });
     return () => {
       // Only the live start is allowed to run; stopping here would kill an engine
-      // that unlocked after the session changed.
+      // that unlocked after the session changed. Do not stop() on every re-run —
+      // playback stops only via the !session.playing branch above.
       cancelled = true;
-      engine.stop();
     };
   }, [engine, session.playing, session.startAtHostMs, isHost, unlocked]);
 }
