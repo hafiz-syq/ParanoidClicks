@@ -1,3 +1,4 @@
+use crate::audio::engine;
 use crate::state::state;
 use std::sync::atomic::Ordering;
 
@@ -6,10 +7,28 @@ pub fn init_engine() -> String {
     "ParanoidClicks Rust Core Ready".to_string()
 }
 
+/// Start the audio stream and begin playback from beat 0.
+pub fn start_engine() -> Result<(), String> {
+    engine::start_engine()?;
+    let st = state();
+    st.current_beat.store(0, Ordering::SeqCst);
+    st.is_playing.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+/// Stop playback and release the audio stream.
+pub fn stop_engine() -> Result<(), String> {
+    let st = state();
+    st.is_playing.store(false, Ordering::SeqCst);
+    st.current_beat.store(0, Ordering::SeqCst);
+    engine::stop_engine()
+}
+
 pub fn set_playing(playing: bool) {
-    state().is_playing.store(playing, Ordering::SeqCst);
-    if !playing {
-        state().current_beat.store(0, Ordering::SeqCst);
+    if playing {
+        let _ = start_engine();
+    } else {
+        let _ = stop_engine();
     }
 }
 
@@ -28,6 +47,10 @@ pub fn get_bpm() -> f32 {
 pub fn set_time_signature(numerator: u8, denominator: u8) {
     state().numerator.store(numerator.max(1), Ordering::SeqCst);
     state().denominator.store(denominator.max(1), Ordering::SeqCst);
+}
+
+pub fn set_subdivision(subdivision: u8) {
+    state().subdivision.store(subdivision.min(4), Ordering::Relaxed);
 }
 
 pub fn get_current_beat() -> u8 {

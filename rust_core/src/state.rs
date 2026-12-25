@@ -6,6 +6,7 @@ pub struct EngineState {
     pub bpm_x100: AtomicU32,      // Contoh: 120.50 BPM disimpan sebagai 12050
     pub numerator: AtomicU8,      // Contoh: 4 untuk 4/4
     pub denominator: AtomicU8,    // Contoh: 4 untuk 4/4
+    pub subdivision: AtomicU8,    // 0=Quarter, 1=Eighth, 2=Triplet, 3=Sixteenth, 4=DottedEighth
     pub current_beat: AtomicU8,   // Ketukan aktif saat ini (0-indexed)
     pub click_volume_pct: AtomicU8,
     pub track_volume_pct: AtomicU8,
@@ -19,6 +20,7 @@ impl EngineState {
             bpm_x100: AtomicU32::new(12000),
             numerator: AtomicU8::new(4),
             denominator: AtomicU8::new(4),
+            subdivision: AtomicU8::new(0),
             current_beat: AtomicU8::new(0),
             click_volume_pct: AtomicU8::new(85),
             track_volume_pct: AtomicU8::new(80),

@@ -68,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 489550865;
+  int get rustContentHash => 617889583;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -97,8 +97,14 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiSetPlaying({required bool playing});
 
+  Future<void> crateApiSetSubdivision({required int subdivision});
+
   Future<void> crateApiSetTimeSignature(
       {required int numerator, required int denominator});
+
+  Future<void> crateApiStartEngine();
+
+  Future<void> crateApiStopEngine();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -279,6 +285,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiSetSubdivision({required int subdivision}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_8(subdivision, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 8, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: null,
+      ),
+      constMeta: kCrateApiSetSubdivisionConstMeta,
+      argValues: [subdivision],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiSetSubdivisionConstMeta => const TaskConstMeta(
+        debugName: "set_subdivision",
+        argNames: ["subdivision"],
+      );
+
+  @override
   Future<void> crateApiSetTimeSignature(
       {required int numerator, required int denominator}) {
     return handler.executeNormal(NormalTask(
@@ -287,7 +317,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_u_8(numerator, serializer);
         sse_encode_u_8(denominator, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 8, port: port_);
+            funcId: 9, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -302,6 +332,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiSetTimeSignatureConstMeta => const TaskConstMeta(
         debugName: "set_time_signature",
         argNames: ["numerator", "denominator"],
+      );
+
+  @override
+  Future<void> crateApiStartEngine() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 10, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_String,
+      ),
+      constMeta: kCrateApiStartEngineConstMeta,
+      argValues: [],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiStartEngineConstMeta => const TaskConstMeta(
+        debugName: "start_engine",
+        argNames: [],
+      );
+
+  @override
+  Future<void> crateApiStopEngine() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 11, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_String,
+      ),
+      constMeta: kCrateApiStopEngineConstMeta,
+      argValues: [],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiStopEngineConstMeta => const TaskConstMeta(
+        debugName: "stop_engine",
+        argNames: [],
       );
 
   @protected

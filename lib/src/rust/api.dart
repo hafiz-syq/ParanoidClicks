@@ -8,6 +8,12 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 Future<String> initEngine() => RustLib.instance.api.crateApiInitEngine();
 
+/// Start the audio stream and begin playback from beat 0.
+Future<void> startEngine() => RustLib.instance.api.crateApiStartEngine();
+
+/// Stop playback and release the audio stream.
+Future<void> stopEngine() => RustLib.instance.api.crateApiStopEngine();
+
 Future<void> setPlaying({required bool playing}) =>
     RustLib.instance.api.crateApiSetPlaying(playing: playing);
 
@@ -22,6 +28,9 @@ Future<void> setTimeSignature(
         {required int numerator, required int denominator}) =>
     RustLib.instance.api.crateApiSetTimeSignature(
         numerator: numerator, denominator: denominator);
+
+Future<void> setSubdivision({required int subdivision}) =>
+    RustLib.instance.api.crateApiSetSubdivision(subdivision: subdivision);
 
 Future<int> getCurrentBeat() => RustLib.instance.api.crateApiGetCurrentBeat();
 
