@@ -1,0 +1,33 @@
+[package]
+name = "rust_core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Async runtime & networking untuk LAN UDP discovery + WebSocket sync
+tokio = { version = "1.41", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+
+# Audio decoding & lock-free ring buffer untuk backing track
+symphonia = { version = "0.5", features = ["wav", "ogg", "mp3", "pcm"] }
+ringbuf = "0.4"
+
+# Cross-platform audio (Windows testing & fallback)
+cpal = "0.15"
+
+# MIDI hanya untuk desktop; di Android gunakan plugin Flutter flutter_midi_command
+[target.'cfg(not(target_os = "android"))'.dependencies]
+midir = "0.10"
+
+# Low-latency audio khusus Android
+[target.'cfg(target_os = "android")'.dependencies]
+oboe = "0.6"

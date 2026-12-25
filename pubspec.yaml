@@ -1,0 +1,25 @@
+name: paranoid_clicks
+description: ParanoidClicks — Multi-user sample-accurate band metronome and stage hub.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_rust_bridge: 2.13.0
+  flutter_riverpod: ^2.6.1
+  flutter_midi_command: ^0.5.3
+  wakelock_plus: ^1.2.8
+  permission_handler: ^11.3.1
+  file_picker: ^8.1.4
+  path_provider: ^2.1.5
+  shared_preferences: ^2.3.3
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
