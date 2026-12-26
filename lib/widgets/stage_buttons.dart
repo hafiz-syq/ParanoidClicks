@@ -9,18 +9,20 @@ class StageNavButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
+    this.enabled = true,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 52,
       child: OutlinedButton.icon(
-        onPressed: onTap,
+        onPressed: enabled ? onTap : null,
         icon: Icon(icon, size: 18),
         label: Text(
           label,
@@ -50,11 +52,13 @@ class StageRoundButton extends StatelessWidget {
     required this.label,
     required this.semanticLabel,
     required this.onTap,
+    this.enabled = true,
   });
 
   final String label;
   final String semanticLabel;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +69,7 @@ class StageRoundButton extends StatelessWidget {
         width: 64,
         height: 64,
         child: ElevatedButton(
-          onPressed: onTap,
+          onPressed: enabled ? onTap : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.elevated,
             foregroundColor: AppColors.secondary,

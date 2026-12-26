@@ -41,6 +41,7 @@ mixin _LiveStageBase on State<LiveStageScreen> {
   double _clickVol = 85.0;
   double _trackVol = 80.0;
   bool _splitPan = false;
+  bool _isFollower = false;
 
   Ticker? _ticker;
   Duration _lastFrameElapsed = Duration.zero;
@@ -88,6 +89,7 @@ class _LiveStageScreenState extends State<LiveStageScreen>
       body: SafeArea(
         child: Column(
           children: [
+            if (_isFollower) _buildFollowerBadge(),
             _buildTopBar(),
             Expanded(
               child: SingleChildScrollView(
@@ -105,6 +107,7 @@ class _LiveStageScreenState extends State<LiveStageScreen>
                     const SizedBox(height: 20),
                     BpmPanel(
                       bpm: _bpm,
+                      enabled: !_isFollower,
                       onDecrease: () => _changeBpm(_bpm - 1),
                       onIncrease: () => _changeBpm(_bpm + 1),
                       onTap: _tapTempo,

@@ -1,5 +1,5 @@
 use crate::audio::engine;
-use crate::state::state;
+use crate::state::{is_follower_mode as follower_mode, state};
 use crate::sync::{manager, ConnectedPeer, DiscoveredHost, SyncStatus};
 use std::sync::atomic::Ordering;
 
@@ -8,8 +8,17 @@ pub fn init_engine() -> String {
     "ParanoidClicks Rust Core Ready".to_string()
 }
 
+/// True when this device is a Follower (locked to Host).
+#[flutter_rust_bridge::frb(sync)]
+pub fn is_follower_mode() -> bool {
+    follower_mode()
+}
+
 /// Start the audio stream and begin playback from beat 0.
 pub fn start_engine() -> Result<(), String> {
+    if follower_mode() {
+        return Err("Controlled by Host".to_string());
+    }
     engine::start_engine()?;
     let st = state();
     st.current_beat.store(0, Ordering::SeqCst);
@@ -19,6 +28,9 @@ pub fn start_engine() -> Result<(), String> {
 
 /// Stop playback and release the audio stream.
 pub fn stop_engine() -> Result<(), String> {
+    if follower_mode() {
+        return Err("Controlled by Host".to_string());
+    }
     let st = state();
     st.is_playing.store(false, Ordering::SeqCst);
     st.current_beat.store(0, Ordering::SeqCst);
@@ -26,6 +38,9 @@ pub fn stop_engine() -> Result<(), String> {
 }
 
 pub fn set_playing(playing: bool) {
+    if follower_mode() {
+        return;
+    }
     if playing {
         let _ = start_engine();
     } else {
@@ -37,8 +52,11 @@ pub fn is_playing() -> bool {
     state().is_playing.load(Ordering::SeqCst)
 }
 
-/// Set BPM as an integer (30..300).
+/// Set BPM as an integer (30..300). Ignored while Follower.
 pub fn set_bpm(bpm: u32) {
+    if follower_mode() {
+        return;
+    }
     state().set_bpm(bpm);
 }
 
@@ -48,11 +66,17 @@ pub fn get_bpm() -> u32 {
 }
 
 pub fn set_time_signature(numerator: u8, denominator: u8) {
+    if follower_mode() {
+        return;
+    }
     state().numerator.store(numerator.max(1), Ordering::SeqCst);
     state().denominator.store(denominator.max(1), Ordering::SeqCst);
 }
 
 pub fn set_subdivision(subdivision: u8) {
+    if follower_mode() {
+        return;
+    }
     state().subdivision.store(subdivision.min(4), Ordering::Relaxed);
 }
 

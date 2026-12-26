@@ -21,16 +21,13 @@ pub fn start_host(device_name: String) -> Result<(), String> {
     start_role(MODE_HOST, device_name, String::new())
 }
 
-
 pub fn start_client_lan(device_name: String) -> Result<(), String> {
     start_role(MODE_CLIENT, device_name, String::new())
 }
 
 pub fn start_client_remote(device_name: String, url: String) -> Result<(), String> {
     let url = url.trim().to_string();
-    if url.is_empty() {
-        return Err("Remote URL is empty".to_string());
-    }
+    if url.is_empty() { return Err("Remote URL is empty".to_string()); }
     start_role(MODE_CLIENT, device_name, url)
 }
 
@@ -132,10 +129,7 @@ fn local_ip() -> String {
 pub fn get_sync_status() -> SyncStatus {
     let sh = shared();
     let st = state();
-    let (offset, rtt) = {
-        let c = sh.clock.lock().unwrap();
-        (c.offset_ms(), c.rtt_ms())
-    };
+    let (offset, rtt) = { let c = sh.clock.lock().unwrap(); (c.offset_ms(), c.rtt_ms()) };
     let mode = sh.mode.load(Ordering::SeqCst);
     SyncStatus {
         mode: mode_name(mode).to_string(),
@@ -174,6 +168,9 @@ pub fn broadcast_state(active_song_title: String) -> Result<(), String> {
 
 pub fn start_transport() -> Result<(), String> {
     let sh = shared();
+    if crate::state::is_follower_mode() {
+        return Err("Controlled by Host".to_string());
+    }
     if !sh.is_host() { return crate::api::start_engine(); }
     audio_engine::start_engine()?;
     let target = now_ms() + START_LEAD_MS;
@@ -186,6 +183,9 @@ pub fn start_transport() -> Result<(), String> {
 
 pub fn stop_transport() -> Result<(), String> {
     let sh = shared();
+    if crate::state::is_follower_mode() {
+        return Err("Controlled by Host".to_string());
+    }
     if sh.is_host() {
         let title = sh.active_song_title.lock().unwrap().clone();
         let st = state();

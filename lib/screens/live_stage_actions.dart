@@ -60,7 +60,11 @@ mixin _LiveStageActions on _LiveStageBase {
     try {
       final s = await getSyncStatus();
       if (!mounted) return;
-      if (s.mode == 'client' && s.connected) {
+      final follower = s.mode == 'client' && s.connected;
+      if (follower != _isFollower) {
+        setState(() => _isFollower = follower);
+      }
+      if (follower) {
         final changed = s.bpm != _bpm ||
             s.numerator != _numerator ||
             s.denominator != _denominator ||
@@ -85,7 +89,7 @@ mixin _LiveStageActions on _LiveStageBase {
   }
 
   Future<void> _toggleTransport() async {
-    if (_busy) return;
+    if (_busy || _isFollower) return;
     setState(() => _busy = true);
     try {
       if (_isPlaying) {
@@ -126,6 +130,7 @@ mixin _LiveStageActions on _LiveStageBase {
   }
 
   Future<void> _changeBpm(int next) async {
+    if (_isFollower) return;
     final clamped = next.clamp(30, 300);
     if (clamped == _bpm) return;
     setState(() => _bpm = clamped);
@@ -136,6 +141,7 @@ mixin _LiveStageActions on _LiveStageBase {
   }
 
   Future<void> _tapTempo() async {
+    if (_isFollower) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (_tapTimestampsMs.isNotEmpty && now - _tapTimestampsMs.last > 2000) {
       _tapTimestampsMs.clear();
@@ -153,6 +159,7 @@ mixin _LiveStageActions on _LiveStageBase {
   }
 
   Future<void> _selectSong(int delta) async {
+    if (_isFollower) return;
     final songs = _songs;
     final nextIndex = (_songIndex + delta) % songs.length;
     final next = songs[nextIndex];

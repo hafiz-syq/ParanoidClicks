@@ -41,6 +41,12 @@ impl EngineState {
 
 pub static GLOBAL_STATE: OnceLock<EngineState> = OnceLock::new();
 
+/// True when this device is a Follower (client) in a sync session.
+/// While true, Host owns tempo and transport; local UI may only change mixer.
+pub fn is_follower_mode() -> bool {
+    crate::sync::shared().mode.load(Ordering::SeqCst) == crate::sync::MODE_CLIENT
+}
+
 pub fn state() -> &'static EngineState {
     GLOBAL_STATE.get_or_init(EngineState::new)
 }

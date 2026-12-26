@@ -12,12 +12,14 @@ class BpmPanel extends StatelessWidget {
     required this.onDecrease,
     required this.onIncrease,
     required this.onTap,
+    this.enabled = true,
   });
 
   final int bpm;
   final VoidCallback onDecrease;
   final VoidCallback onIncrease;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +39,7 @@ class BpmPanel extends StatelessWidget {
                 label: '\u2212',
                 semanticLabel: 'Decrease BPM',
                 onTap: onDecrease,
+                enabled: enabled,
               ),
               Expanded(
                 child: Column(
@@ -68,6 +71,7 @@ class BpmPanel extends StatelessWidget {
                 label: '+',
                 semanticLabel: 'Increase BPM',
                 onTap: onIncrease,
+                enabled: enabled,
               ),
             ],
           ),
@@ -76,7 +80,7 @@ class BpmPanel extends StatelessWidget {
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: onTap,
+              onPressed: enabled ? onTap : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.elevated,
                 foregroundColor: AppColors.secondary,

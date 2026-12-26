@@ -9,6 +9,9 @@ import 'sync.dart';
 
 Future<String> initEngine() => RustLib.instance.api.crateApiInitEngine();
 
+/// True when this device is a Follower (locked to Host).
+bool isFollowerMode() => RustLib.instance.api.crateApiIsFollowerMode();
+
 /// Start the audio stream and begin playback from beat 0.
 Future<void> startEngine() => RustLib.instance.api.crateApiStartEngine();
 
@@ -20,7 +23,7 @@ Future<void> setPlaying({required bool playing}) =>
 
 Future<bool> isPlaying() => RustLib.instance.api.crateApiIsPlaying();
 
-/// Set BPM as an integer (30..300).
+/// Set BPM as an integer (30..300). Ignored while Follower.
 Future<void> setBpm({required int bpm}) =>
     RustLib.instance.api.crateApiSetBpm(bpm: bpm);
 

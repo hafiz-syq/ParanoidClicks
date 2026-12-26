@@ -31,3 +31,6 @@ midir = "0.10"
 # Low-latency audio khusus Android
 [target.'cfg(target_os = "android")'.dependencies]
 oboe = "0.6"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
