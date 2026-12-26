@@ -38,3 +38,9 @@
 ### E. MIDI Sync (Out/In)
 - Mengirim sinyal `MIDI Timing Clock` (24 PPQN), `MIDI Start` (`0xFA`), dan `MIDI Stop` (`0xFC`) melalui USB-OTG MIDI atau Bluetooth MIDI.
 - Mendukung pengiriman/penerimaan *Program Change* untuk mengganti *preset* efek gitar/synth otomatis saat berpindah lagu di *setlist*.
+
+## 3. CATATAN BUILD
+- Perintah `cargo ndk` v4 tidak memakai flag `-p 24`. Dari folder `rust_core/`, jalankan:
+  `ANDROID_NDK_HOME='D:\Android\Sdk\ndk\30.0.16248370' cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release`
+- `rust_core/build.rs` sudah me-link C++ runtime secara statis untuk target Android (Oboe butuh C++ runtime): `libc++_static.a` + `libc++abi.a` dari `sysroot/usr/lib/<triple>` di NDK, plus `-Wl,--allow-multiple-definition` karena `libc.a` NDK 30 juga mendefinisikan `rust_eh_personality`. Jangan menaruh `libc++_shared.so` di `jniLibs`.
+- Jangan gunakan Docker.

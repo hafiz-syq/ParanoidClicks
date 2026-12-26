@@ -303,12 +303,14 @@ mod platform {
         processor.init(sample_rate);
 
         let stream = match sample_format {
-            SampleFormat::F32 => build_stream::<f32>(&device, &config, channels, processor),
-            SampleFormat::I16 => build_stream::<i16>(&device, &config, channels, processor),
-            SampleFormat::U16 => build_stream::<u16>(&device, &config, channels, processor),
-            other => Err(format!("Unsupported sample format: {other:?}").into()),
-        }
-        .map_err(|e| format!("Failed to build stream: {e}"))?;
+            SampleFormat::F32 => build_stream::<f32>(&device, &config, channels, processor)
+                .map_err(|e| format!("Failed to build stream: {e}")),
+            SampleFormat::I16 => build_stream::<i16>(&device, &config, channels, processor)
+                .map_err(|e| format!("Failed to build stream: {e}")),
+            SampleFormat::U16 => build_stream::<u16>(&device, &config, channels, processor)
+                .map_err(|e| format!("Failed to build stream: {e}")),
+            other => Err(format!("Unsupported sample format: {other:?}")),
+        }?;
 
         stream
             .play()
