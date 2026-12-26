@@ -85,8 +85,9 @@ impl ClickGenerator {
             return 0.0;
         }
 
-        // Fundamental plus a little second harmonic for a sharp attack edge.
-        let sample = (self.phase.sin() + 0.35 * (2.0 * self.phase).sin()) * 0.74 * self.env;
+        // Cosine phase starts at 1.0, so sample 0 already hits the peak
+        // (zero attack latency). Fundamental plus a little second harmonic.
+        let sample = (self.phase.cos() + 0.35 * (2.0 * self.phase).cos()) * 0.74 * self.env;
 
         self.phase += self.phase_inc;
         if self.phase >= TWO_PI {

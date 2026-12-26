@@ -36,11 +36,13 @@ pub fn is_playing() -> bool {
     state().is_playing.load(Ordering::SeqCst)
 }
 
-pub fn set_bpm(bpm: f32) {
+/// Set BPM as an integer (30..300).
+pub fn set_bpm(bpm: u32) {
     state().set_bpm(bpm);
 }
 
-pub fn get_bpm() -> f32 {
+/// Get BPM as an integer (30..300).
+pub fn get_bpm() -> u32 {
     state().get_bpm()
 }
 
@@ -53,8 +55,16 @@ pub fn set_subdivision(subdivision: u8) {
     state().subdivision.store(subdivision.min(4), Ordering::Relaxed);
 }
 
+#[flutter_rust_bridge::frb(sync)]
 pub fn get_current_beat() -> u8 {
     state().current_beat.load(Ordering::Relaxed)
+}
+
+/// Monotonic counter that increments on every new beat/downbeat.
+/// Read synchronously from the UI ticker so no beat is ever missed.
+#[flutter_rust_bridge::frb(sync)]
+pub fn get_beat_tick_counter() -> u32 {
+    state().beat_tick_counter.load(Ordering::Relaxed)
 }
 
 pub fn set_mixer(click_vol: u8, track_vol: u8, split_pan_foh: bool) {

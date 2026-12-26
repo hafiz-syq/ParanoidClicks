@@ -88,7 +88,7 @@ impl AudioProcessor {
     pub fn refresh_state(&mut self) {
         let st = state();
         self.playing = st.is_playing.load(Ordering::Relaxed);
-        self.bpm = st.get_bpm().clamp(30.0, 300.0);
+        self.bpm = st.get_bpm().clamp(30, 300) as f32;
         self.numerator = st.numerator.load(Ordering::Relaxed).max(1);
         self.subdivision = st.subdivision.load(Ordering::Relaxed).min(SUB_DOTTED_EIGHTH);
         self.click_volume = st.click_volume_pct.load(Ordering::Relaxed).min(100) as f32 / 100.0;
@@ -161,7 +161,9 @@ impl AudioProcessor {
         self.click.trigger(accent);
 
         if self.sub_index == 0 {
-            state().current_beat.store(self.beat_index, Ordering::Relaxed);
+            let st = state();
+            st.current_beat.store(self.beat_index, Ordering::Relaxed);
+            st.beat_tick_counter.fetch_add(1, Ordering::Relaxed);
         }
 
         let tpb = ticks_per_beat(self.subdivision) as u8;

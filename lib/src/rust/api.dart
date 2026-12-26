@@ -19,10 +19,12 @@ Future<void> setPlaying({required bool playing}) =>
 
 Future<bool> isPlaying() => RustLib.instance.api.crateApiIsPlaying();
 
-Future<void> setBpm({required double bpm}) =>
+/// Set BPM as an integer (30..300).
+Future<void> setBpm({required int bpm}) =>
     RustLib.instance.api.crateApiSetBpm(bpm: bpm);
 
-Future<double> getBpm() => RustLib.instance.api.crateApiGetBpm();
+/// Get BPM as an integer (30..300).
+Future<int> getBpm() => RustLib.instance.api.crateApiGetBpm();
 
 Future<void> setTimeSignature(
         {required int numerator, required int denominator}) =>
@@ -32,7 +34,11 @@ Future<void> setTimeSignature(
 Future<void> setSubdivision({required int subdivision}) =>
     RustLib.instance.api.crateApiSetSubdivision(subdivision: subdivision);
 
-Future<int> getCurrentBeat() => RustLib.instance.api.crateApiGetCurrentBeat();
+int getCurrentBeat() => RustLib.instance.api.crateApiGetCurrentBeat();
+
+/// Monotonic counter that increments on every new beat/downbeat.
+/// Read synchronously from the UI ticker so no beat is ever missed.
+int getBeatTickCounter() => RustLib.instance.api.crateApiGetBeatTickCounter();
 
 Future<void> setMixer(
         {required int clickVol,

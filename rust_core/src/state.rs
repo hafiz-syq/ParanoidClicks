@@ -3,11 +3,12 @@ use std::sync::OnceLock;
 
 pub struct EngineState {
     pub is_playing: AtomicBool,
-    pub bpm_x100: AtomicU32,      // Contoh: 120.50 BPM disimpan sebagai 12050
+    pub bpm: AtomicU32,           // Bilangan bulat 30..300 BPM
     pub numerator: AtomicU8,      // Contoh: 4 untuk 4/4
     pub denominator: AtomicU8,    // Contoh: 4 untuk 4/4
     pub subdivision: AtomicU8,    // 0=Quarter, 1=Eighth, 2=Triplet, 3=Sixteenth, 4=DottedEighth
     pub current_beat: AtomicU8,   // Ketukan aktif saat ini (0-indexed)
+    pub beat_tick_counter: AtomicU32, // Bertambah setiap ketukan/downbeat baru
     pub click_volume_pct: AtomicU8,
     pub track_volume_pct: AtomicU8,
     pub split_pan_foh: AtomicBool, // true = Click di L, Track di R
@@ -17,24 +18,24 @@ impl EngineState {
     pub fn new() -> Self {
         Self {
             is_playing: AtomicBool::new(false),
-            bpm_x100: AtomicU32::new(12000),
+            bpm: AtomicU32::new(120),
             numerator: AtomicU8::new(4),
             denominator: AtomicU8::new(4),
             subdivision: AtomicU8::new(0),
             current_beat: AtomicU8::new(0),
+            beat_tick_counter: AtomicU32::new(0),
             click_volume_pct: AtomicU8::new(85),
             track_volume_pct: AtomicU8::new(80),
             split_pan_foh: AtomicBool::new(false),
         }
     }
 
-    pub fn set_bpm(&self, bpm: f32) {
-        let clamped = bpm.clamp(30.0, 300.0);
-        self.bpm_x100.store((clamped * 100.0) as u32, Ordering::Relaxed);
+    pub fn set_bpm(&self, bpm: u32) {
+        self.bpm.store(bpm.clamp(30, 300), Ordering::Relaxed);
     }
 
-    pub fn get_bpm(&self) -> f32 {
-        self.bpm_x100.load(Ordering::Relaxed) as f32 / 100.0
+    pub fn get_bpm(&self) -> u32 {
+        self.bpm.load(Ordering::Relaxed)
     }
 }
 

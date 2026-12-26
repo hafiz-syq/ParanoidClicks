@@ -1,7 +1,8 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../src/rust/api.dart';
@@ -11,7 +12,7 @@ class _SongPreset {
   const _SongPreset(this.title, this.bpm, this.numerator, this.denominator);
 
   final String title;
-  final double bpm;
+  final int bpm;
   final int numerator;
   final int denominator;
 }
@@ -23,15 +24,16 @@ class LiveStageScreen extends StatefulWidget {
   State<LiveStageScreen> createState() => _LiveStageScreenState();
 }
 
-class _LiveStageScreenState extends State<LiveStageScreen> {
+class _LiveStageScreenState extends State<LiveStageScreen>
+    with SingleTickerProviderStateMixin {
   static const List<_SongPreset> _songs = [
-    _SongPreset('WARM UP', 120.0, 4, 4),
-    _SongPreset('NIGHT DRIVE', 128.5, 4, 4),
-    _SongPreset('ODD METER', 140.0, 5, 4),
+    _SongPreset('WARM UP', 120, 4, 4),
+    _SongPreset('NIGHT DRIVE', 129, 4, 4),
+    _SongPreset('ODD METER', 140, 5, 4),
   ];
 
   int _songIndex = 0;
-  double _bpm = 120.0;
+  int _bpm = 120;
   int _numerator = 4;
   int _denominator = 4;
   int _currentBeat = 0;
@@ -42,8 +44,11 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
   double _trackVol = 80.0;
   bool _splitPan = false;
 
-  Timer? _beatTimer;
-  bool _beatPollInFlight = false;
+  Ticker? _ticker;
+  Duration _lastFrameElapsed = Duration.zero;
+  int _lastBeatTick = -1;
+  double _beatFlash = 0.0; // 1.0 = instant peak, fades exp. to 0 in ~90ms
+  double _beatFlashElapsedMs = 0.0;
   final List<int> _tapTimestampsMs = [];
 
   _SongPreset get _song => _songs[_songIndex];
@@ -51,18 +56,44 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
   @override
   void initState() {
     super.initState();
-    _beatTimer = Timer.periodic(
-      const Duration(milliseconds: 20),
-      (_) => _pollBeat(),
-    );
+    _ticker = createTicker(_onFrame)..start();
     _syncInitialState();
   }
 
   @override
   void dispose() {
-    _beatTimer?.cancel();
+    _ticker?.dispose();
     WakelockPlus.disable();
     super.dispose();
+  }
+
+  /// Called every VSync (60/120Hz). Reads the Rust beat tick counter directly
+  /// (synchronous FFI) so fast beats are never missed, and drives the instant
+  /// 0ms-attack / ~90ms exponential fade-out flash.
+  void _onFrame(Duration elapsed) {
+    final dtMs = (elapsed - _lastFrameElapsed).inMicroseconds / 1000.0;
+    _lastFrameElapsed = elapsed;
+
+    if (_isPlaying) {
+      final tick = getBeatTickCounter();
+      if (tick != _lastBeatTick) {
+        _lastBeatTick = tick;
+        final beat = getCurrentBeat();
+        _beatFlash = 1.0;
+        _beatFlashElapsedMs = 0.0;
+        setState(() => _currentBeat = beat);
+      } else if (_beatFlash > 0.0) {
+        _beatFlashElapsedMs += dtMs;
+        if (_beatFlashElapsedMs >= 90.0) {
+          _beatFlash = 0.0;
+        } else {
+          _beatFlash = math.exp(-_beatFlashElapsedMs / 28.0);
+        }
+        setState(() {});
+      }
+    } else if (_beatFlash != 0.0) {
+      setState(() => _beatFlash = 0.0);
+    }
   }
 
   Future<void> _syncInitialState() async {
@@ -79,21 +110,6 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
       );
     } catch (_) {
       // Engine may not be ready yet; controls will retry on change.
-    }
-  }
-
-  Future<void> _pollBeat() async {
-    if (!_isPlaying || _beatPollInFlight) return;
-    _beatPollInFlight = true;
-    try {
-      final beat = await getCurrentBeat();
-      if (mounted && beat != _currentBeat) {
-        setState(() => _currentBeat = beat);
-      }
-    } catch (_) {
-      // Ignore transient FFI errors while the engine is starting/stopping.
-    } finally {
-      _beatPollInFlight = false;
     }
   }
 
@@ -118,15 +134,19 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
           setState(() {
             _isPlaying = false;
             _currentBeat = 0;
+            _beatFlash = 0.0;
           });
         }
       } else {
         await startEngine();
         await WakelockPlus.enable();
+        _lastBeatTick = getBeatTickCounter();
         if (mounted) {
           setState(() {
             _isPlaying = true;
             _currentBeat = 0;
+            _beatFlash = 0.0;
+            _beatFlashElapsedMs = 0.0;
           });
         }
       }
@@ -137,12 +157,12 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
     }
   }
 
-  Future<void> _changeBpm(double next) async {
-    final clamped = next.clamp(30.0, 300.0);
-    final rounded = (clamped * 10).round() / 10.0;
-    setState(() => _bpm = rounded);
+  Future<void> _changeBpm(int next) async {
+    final clamped = next.clamp(30, 300);
+    if (clamped == _bpm) return;
+    setState(() => _bpm = clamped);
     try {
-      await setBpm(bpm: rounded);
+      await setBpm(bpm: clamped);
     } catch (_) {}
   }
 
@@ -163,7 +183,7 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
     }
     final avgMs = total / (_tapTimestampsMs.length - 1);
     if (avgMs <= 0) return;
-    await _changeBpm(60000.0 / avgMs);
+    await _changeBpm((60000.0 / avgMs).round());
   }
 
   Future<void> _selectSong(int delta) async {
@@ -319,17 +339,20 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
           children: List.generate(_numerator, (i) {
             final isActive = _isPlaying && i == _currentBeat;
             final isDownbeat = i == 0;
+            final peak = isDownbeat ? AppColors.secondary : AppColors.primary;
             Color color;
             if (isActive) {
-              color = isDownbeat ? AppColors.primary : AppColors.secondary;
+              final base = isDownbeat ? AppColors.primary : AppColors.secondary;
+              // Instant flash at peak, exponential fade-out to the base color.
+              color = Color.lerp(base, peak, _beatFlash * 0.85)!
+                  .withValues(alpha: 0.35 + 0.65 * _beatFlash);
             } else {
               color = AppColors.dim;
             }
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(right: i == _numerator - 1 ? 0 : 6),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 60),
+                child: Container(
                   height: 72,
                   decoration: BoxDecoration(
                     color: color,
@@ -338,6 +361,15 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
                       color: isActive ? color : AppColors.border,
                       width: 1,
                     ),
+                    boxShadow: isActive && _beatFlash > 0
+                        ? [
+                            BoxShadow(
+                              color: peak.withValues(alpha: 0.55 * _beatFlash),
+                              blurRadius: 18 * _beatFlash,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : null,
                   ),
                   alignment: Alignment.center,
                   child: Text(
@@ -379,15 +411,13 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
               _BuildRoundButton(
                 label: '\u2212',
                 semanticLabel: 'Decrease BPM',
-                onTap: () => _changeBpm(_bpm - 1.0),
+                onTap: () => _changeBpm(_bpm - 1),
               ),
               Expanded(
                 child: Column(
                   children: [
                     Text(
-                      _bpm % 1 == 0
-                          ? _bpm.toStringAsFixed(0)
-                          : _bpm.toStringAsFixed(1),
+                      '$_bpm',
                       style: const TextStyle(
                         color: AppColors.secondary,
                         fontSize: 56,
@@ -412,7 +442,7 @@ class _LiveStageScreenState extends State<LiveStageScreen> {
               _BuildRoundButton(
                 label: '+',
                 semanticLabel: 'Increase BPM',
-                onTap: () => _changeBpm(_bpm + 1.0),
+                onTap: () => _changeBpm(_bpm + 1),
               ),
             ],
           ),
