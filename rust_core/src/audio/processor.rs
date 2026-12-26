@@ -4,6 +4,7 @@
 //! `GLOBAL_STATE` and lock-free ring buffer frames. No allocation, no lock.
 
 use crate::audio::click_gen::{ClickAccent, ClickGenerator};
+use crate::audio::midi_clock::MidiClock;
 use crate::audio::track_player::{self, TrackReader};
 use crate::state::state;
 use std::sync::atomic::Ordering;
@@ -32,6 +33,7 @@ fn ticks_per_beat(subdivision: u8) -> f64 {
 pub struct AudioProcessor {
     click: ClickGenerator,
     track: TrackReader,
+    midi: MidiClock,
     sample_rate: f32,
     pub initialized: bool,
 
@@ -56,6 +58,7 @@ impl AudioProcessor {
         Self {
             click: ClickGenerator::new(),
             track: TrackReader::new(),
+            midi: MidiClock::new(),
             sample_rate: 0.0,
             initialized: false,
             playing: false,
@@ -110,6 +113,7 @@ impl AudioProcessor {
                 self.samples_until_next = 0.0;
                 self.click.reset();
                 track_player::request_reset();
+                self.midi.on_start();
             }
 
             self.samples_until_next -= 1.0;
@@ -122,6 +126,7 @@ impl AudioProcessor {
                     self.samples_until_next = 0.0;
                 }
             }
+            self.midi.advance(self.bpm, self.sample_rate);
         } else if self.was_playing {
             // Playback stopped: silence voice, rewind track, reset timing.
             self.click.reset();
@@ -129,6 +134,7 @@ impl AudioProcessor {
             self.sub_index = 0;
             self.samples_until_next = 0.0;
             track_player::request_reset();
+            self.midi.on_stop();
             state().current_beat.store(0, Ordering::Relaxed);
         }
 

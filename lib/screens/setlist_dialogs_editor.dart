@@ -8,6 +8,9 @@ Future<SongDraft?> showSongEditor(
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final bpmCtrl = TextEditingController(text: '${existing?.bpm ?? 120}');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
+    final midiPcCtrl = TextEditingController(
+      text: existing?.midiProgramChange?.toString() ?? '',
+    );
     var num = existing?.numerator ?? 4;
     var den = existing?.denominator ?? 4;
     var sub = existing?.subdivision ?? 0;
@@ -54,6 +57,9 @@ Future<SongDraft?> showSongEditor(
                     () => sub = PatternPanel.subdivisionLabels.indexOf(v),
                   ),
                 ),
+                const SizedBox(height: 10),
+                _field(midiPcCtrl, 'MIDI PROGRAM CHANGE (0-127, OPTIONAL)',
+                    number: true),
                 const SizedBox(height: 10),
                 _field(notesCtrl, 'NOTES'),
                 const SizedBox(height: 10),
@@ -105,6 +111,10 @@ Future<SongDraft?> showSongEditor(
               onPressed: () {
                 final bpm = int.tryParse(bpmCtrl.text.trim()) ?? 120;
                 final title = titleCtrl.text.trim();
+                final pcRaw = midiPcCtrl.text.trim();
+                final pc = pcRaw.isEmpty
+                    ? null
+                    : int.tryParse(pcRaw)?.clamp(0, 127);
                 Navigator.pop(
                   ctx,
                   SongDraft(
@@ -116,6 +126,7 @@ Future<SongDraft?> showSongEditor(
                     audioPath: audioPath,
                     splitPanFoh: splitPan,
                     notes: notesCtrl.text.trim(),
+                    midiProgramChange: pc,
                   ),
                 );
               },

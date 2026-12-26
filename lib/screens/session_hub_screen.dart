@@ -3,6 +3,9 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:flutter_midi_command/flutter_midi_command.dart';
+
+import '../services/midi_service.dart';
 import '../src/rust/api.dart';
 import '../src/rust/sync.dart';
 import '../theme/app_colors.dart';
@@ -10,6 +13,7 @@ import '../widgets/peer_tiles.dart';
 import '../widgets/session_widgets.dart';
 
 part 'session_hub_actions.dart';
+part 'session_hub_midi.dart';
 part 'session_hub_sections.dart';
 part 'session_hub_widgets.dart';
 
@@ -59,7 +63,8 @@ class _SessionHubScreenState extends State<SessionHubScreen>
         _SessionHubBase,
         _SessionHubActions,
         _SessionHubWidgets,
-        _SessionHubSections {
+        _SessionHubSections,
+        _SessionHubMidi {
   @override
   void initState() {
     super.initState();
@@ -68,10 +73,12 @@ class _SessionHubScreenState extends State<SessionHubScreen>
       (_) => _refresh(),
     );
     _refresh();
+    _initMidi();
   }
 
   @override
   void dispose() {
+    _disposeMidi();
     _timer?.cancel();
     _urlController.dispose();
     super.dispose();
@@ -97,6 +104,8 @@ class _SessionHubScreenState extends State<SessionHubScreen>
                     _buildStatusCard(s),
                     if (_mode == 1) ..._buildHostSection(),
                     if (_mode == 2) ..._buildJoinSection(s),
+                    const SizedBox(height: 4),
+                    _buildMidiSection(),
                   ],
                 ),
               ),

@@ -12,6 +12,8 @@ pub struct EngineState {
     pub click_volume_pct: AtomicU8,
     pub track_volume_pct: AtomicU8,
     pub split_pan_foh: AtomicBool, // true = Click di L, Track di R
+    pub midi_clock_counter: AtomicU32, // Total pulse MIDI Timing Clock (24 PPQN)
+    pub midi_transport_event: AtomicU8, // 0=None, 1=Start 0xFA, 2=Stop 0xFC
 }
 
 impl EngineState {
@@ -27,6 +29,8 @@ impl EngineState {
             click_volume_pct: AtomicU8::new(85),
             track_volume_pct: AtomicU8::new(80),
             split_pan_foh: AtomicBool::new(false),
+            midi_clock_counter: AtomicU32::new(0),
+            midi_transport_event: AtomicU8::new(0),
         }
     }
 

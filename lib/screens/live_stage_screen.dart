@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../models/song_model.dart';
+import '../services/midi_service.dart';
 import '../services/storage_service.dart';
 import '../src/rust/api.dart';
 import '../theme/app_colors.dart';

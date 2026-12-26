@@ -71,6 +71,7 @@ mixin _LiveStageSongs on _LiveStageBase {
       );
       await _loadTrack(song);
     } catch (_) {}
+    MidiService.instance.sendProgramChange(song.midiProgramChange);
     await _broadcast();
   }
 
@@ -130,5 +131,6 @@ mixin _LiveStageSongs on _LiveStageBase {
         splitPanFoh: song.splitPanFoh,
       );
     } catch (_) {}
+    MidiService.instance.sendProgramChange(song.midiProgramChange);
   }
 }

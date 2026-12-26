@@ -108,6 +108,28 @@ pub fn unload_backing_track() {
 }
 
 // ---------------------------------------------------------------------------
+// MIDI sync API (Tahap 4)
+// ---------------------------------------------------------------------------
+
+/// Snapshot of the audio-thread MIDI clock and transport transition.
+#[derive(Clone, Copy, Debug)]
+pub struct MidiSyncState {
+    pub midi_clock_counter: u32,
+    pub midi_transport_event: u8,
+}
+
+/// Read the 24 PPQN pulse counter and the last transport event
+/// (0=None, 1=Start 0xFA, 2=Stop 0xFC).
+#[flutter_rust_bridge::frb(sync)]
+pub fn get_midi_sync_state() -> MidiSyncState {
+    let st = state();
+    MidiSyncState {
+        midi_clock_counter: st.midi_clock_counter.load(Ordering::Relaxed),
+        midi_transport_event: st.midi_transport_event.load(Ordering::Relaxed),
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Multi-user sync API (Tahap 2)
 // ---------------------------------------------------------------------------
 

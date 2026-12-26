@@ -2,6 +2,7 @@
 
 pub mod click_gen;
 pub mod engine;
+pub mod midi_clock;
 pub mod platform;
 pub mod processor;
 pub mod track_decode;

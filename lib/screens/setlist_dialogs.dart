@@ -10,6 +10,7 @@ class SongDraft {
     required this.audioPath,
     required this.splitPanFoh,
     required this.notes,
+    this.midiProgramChange,
   });
 
   final String title;
@@ -20,6 +21,7 @@ class SongDraft {
   final String? audioPath;
   final bool splitPanFoh;
   final String notes;
+  final int? midiProgramChange;
 
   SongModel toSong(String id) => SongModel(
         id: id,
@@ -31,6 +33,7 @@ class SongDraft {
         audioPath: audioPath,
         splitPanFoh: splitPanFoh,
         notes: notes,
+        midiProgramChange: midiProgramChange,
       );
 }
 

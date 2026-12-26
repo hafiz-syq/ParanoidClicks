@@ -7,6 +7,8 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'sync.dart';
 
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
+
 Future<String> initEngine() => RustLib.instance.api.crateApiInitEngine();
 
 /// True when this device is a Follower (locked to Host).
@@ -58,6 +60,11 @@ Future<void> loadBackingTrack({required String filePath}) =>
 Future<void> unloadBackingTrack() =>
     RustLib.instance.api.crateApiUnloadBackingTrack();
 
+/// Read the 24 PPQN pulse counter and the last transport event
+/// (0=None, 1=Start 0xFA, 2=Stop 0xFC).
+MidiSyncState getMidiSyncState() =>
+    RustLib.instance.api.crateApiGetMidiSyncState();
+
 /// Start as Host: UDP beacon + WebSocket server on ports 45454 / 45455.
 Future<void> startHost({required String deviceName}) =>
     RustLib.instance.api.crateApiStartHost(deviceName: deviceName);
@@ -95,3 +102,25 @@ Future<void> startTransport() => RustLib.instance.api.crateApiStartTransport();
 
 /// Stop transport (Host: broadcast stop; others: local stop).
 Future<void> stopTransport() => RustLib.instance.api.crateApiStopTransport();
+
+/// Snapshot of the audio-thread MIDI clock and transport transition.
+class MidiSyncState {
+  final int midiClockCounter;
+  final int midiTransportEvent;
+
+  const MidiSyncState({
+    required this.midiClockCounter,
+    required this.midiTransportEvent,
+  });
+
+  @override
+  int get hashCode => midiClockCounter.hashCode ^ midiTransportEvent.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MidiSyncState &&
+          runtimeType == other.runtimeType &&
+          midiClockCounter == other.midiClockCounter &&
+          midiTransportEvent == other.midiTransportEvent;
+}

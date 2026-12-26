@@ -10,6 +10,7 @@ class SongModel {
     this.audioPath,
     this.splitPanFoh = false,
     this.notes = '',
+    this.midiProgramChange,
   });
 
   final String id;
@@ -21,6 +22,9 @@ class SongModel {
   final String? audioPath;
   final bool splitPanFoh;
   final String notes;
+
+  /// Optional MIDI Program Change (0-127) sent when this song loads.
+  final int? midiProgramChange;
 
   static const List<String> subdivisionLabels = [
     'Quarter',
@@ -52,6 +56,7 @@ class SongModel {
     String? audioPath,
     bool? splitPanFoh,
     String? notes,
+    int? midiProgramChange,
   }) {
     return SongModel(
       id: id ?? this.id,
@@ -63,6 +68,7 @@ class SongModel {
       audioPath: audioPath ?? this.audioPath,
       splitPanFoh: splitPanFoh ?? this.splitPanFoh,
       notes: notes ?? this.notes,
+      midiProgramChange: midiProgramChange ?? this.midiProgramChange,
     );
   }
 
@@ -76,9 +82,11 @@ class SongModel {
         'audioPath': audioPath,
         'splitPanFoh': splitPanFoh,
         'notes': notes,
+        'midiProgramChange': midiProgramChange,
       };
 
   factory SongModel.fromJson(Map<String, dynamic> j) {
+    final rawPc = j['midiProgramChange'];
     return SongModel(
       id: (j['id'] ?? '').toString(),
       title: (j['title'] ?? 'UNTITLED').toString(),
@@ -89,6 +97,9 @@ class SongModel {
       audioPath: j['audioPath'] as String?,
       splitPanFoh: j['splitPanFoh'] == true,
       notes: (j['notes'] ?? '').toString(),
+      midiProgramChange: rawPc == null
+          ? null
+          : ((rawPc as num).round()).clamp(0, 127),
     );
   }
 }
