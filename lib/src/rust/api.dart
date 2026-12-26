@@ -50,6 +50,14 @@ Future<void> setMixer(
     RustLib.instance.api.crateApiSetMixer(
         clickVol: clickVol, trackVol: trackVol, splitPanFoh: splitPanFoh);
 
+/// Decode a backing track file (WAV/OGG/MP3) in a background thread.
+Future<void> loadBackingTrack({required String filePath}) =>
+    RustLib.instance.api.crateApiLoadBackingTrack(filePath: filePath);
+
+/// Release the loaded backing track.
+Future<void> unloadBackingTrack() =>
+    RustLib.instance.api.crateApiUnloadBackingTrack();
+
 /// Start as Host: UDP beacon + WebSocket server on ports 45454 / 45455.
 Future<void> startHost({required String deviceName}) =>
     RustLib.instance.api.crateApiStartHost(deviceName: deviceName);

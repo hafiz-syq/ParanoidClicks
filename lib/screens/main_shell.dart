@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import 'live_stage_screen.dart';
 import 'session_hub_screen.dart';
+import 'setlist_screen.dart';
 
 /// Bottom tab shell. Uses IndexedStack so LiveStageScreen keeps its state.
 class MainShell extends StatefulWidget {
@@ -25,6 +26,7 @@ class _MainShellState extends State<MainShell> {
         children: const [
           LiveStageScreen(),
           SessionHubScreen(),
+          SetlistScreen(),
         ],
       ),
       bottomNavigationBar: Container(
@@ -49,6 +51,12 @@ class _MainShellState extends State<MainShell> {
                   icon: Icons.hub,
                   selected: _index == 1,
                   onTap: () => setState(() => _index = 1),
+                ),
+                _TabButton(
+                  label: 'SETLISTS',
+                  icon: Icons.queue_music,
+                  selected: _index == 2,
+                  onTap: () => setState(() => _index = 2),
                 ),
               ],
             ),

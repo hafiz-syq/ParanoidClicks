@@ -1,6 +1,6 @@
 part of 'live_stage_screen.dart';
 
-mixin _LiveStageActions on _LiveStageBase {
+mixin _LiveStageActions on _LiveStageBase, _LiveStageSongs {
   // VSync-driven: sync FFI read of beat_tick_counter (never misses a beat)
   // plus 0 ms-attack / ~90 ms exponential fade-out flash.
   void _onFrame(Duration elapsed) {
@@ -39,17 +39,12 @@ mixin _LiveStageActions on _LiveStageBase {
     try {
       await setBpm(bpm: _bpm);
       await setTimeSignature(numerator: _numerator, denominator: _denominator);
+      await setSubdivision(subdivision: _subdivision);
       await setMixer(
         clickVol: _clickVol.round(),
         trackVol: _trackVol.round(),
         splitPanFoh: _splitPan,
       );
-    } catch (_) {}
-  }
-
-  Future<void> _broadcast() async {
-    try {
-      await broadcastState(activeSongTitle: _song.title);
     } catch (_) {}
   }
 
@@ -65,21 +60,27 @@ mixin _LiveStageActions on _LiveStageBase {
         setState(() => _isFollower = follower);
       }
       if (follower) {
-        final changed = s.bpm != _bpm ||
+        final songChanged = s.activeSongTitle.isNotEmpty &&
+            s.activeSongTitle != _songTitle;
+        final changed = songChanged ||
+            s.bpm != _bpm ||
             s.numerator != _numerator ||
             s.denominator != _denominator ||
+            s.subdivision != _subdivision ||
             s.isPlaying != _isPlaying;
         if (changed) {
           setState(() {
             _bpm = s.bpm;
             _numerator = s.numerator;
             _denominator = s.denominator;
+            _subdivision = s.subdivision;
             _isPlaying = s.isPlaying;
             if (!s.isPlaying) {
               _currentBeat = 0;
               _beatFlash = 0.0;
             }
           });
+          if (songChanged) await _applyRemoteSong(s.activeSongTitle);
         }
       }
     } catch (_) {
@@ -156,28 +157,6 @@ mixin _LiveStageActions on _LiveStageBase {
     final avgMs = total / (_tapTimestampsMs.length - 1);
     if (avgMs <= 0) return;
     await _changeBpm((60000.0 / avgMs).round());
-  }
-
-  Future<void> _selectSong(int delta) async {
-    if (_isFollower) return;
-    final songs = _songs;
-    final nextIndex = (_songIndex + delta) % songs.length;
-    final next = songs[nextIndex];
-    setState(() {
-      _songIndex = nextIndex;
-      _bpm = next.bpm;
-      _numerator = next.numerator;
-      _denominator = next.denominator;
-      _currentBeat = 0;
-    });
-    try {
-      await setBpm(bpm: next.bpm);
-      await setTimeSignature(
-        numerator: next.numerator,
-        denominator: next.denominator,
-      );
-    } catch (_) {}
-    await _broadcast();
   }
 
   Future<void> _updateMixer() async {

@@ -49,7 +49,7 @@ mixin _LiveStageWidgets on _LiveStageBase, _LiveStageActions {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _song.title,
+                  _songTitle,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.secondary,

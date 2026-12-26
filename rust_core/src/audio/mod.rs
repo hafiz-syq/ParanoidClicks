@@ -1,4 +1,8 @@
-//! Real-time audio engine: click synthesizer and platform output streams.
+//! Real-time audio engine: click synthesizer, backing track, platform streams.
 
 pub mod click_gen;
 pub mod engine;
+pub mod platform;
+pub mod processor;
+pub mod track_decode;
+pub mod track_player;

@@ -97,6 +97,16 @@ pub fn set_mixer(click_vol: u8, track_vol: u8, split_pan_foh: bool) {
     state().split_pan_foh.store(split_pan_foh, Ordering::Relaxed);
 }
 
+/// Decode a backing track file (WAV/OGG/MP3) in a background thread.
+pub fn load_backing_track(file_path: String) -> anyhow::Result<()> {
+    crate::audio::track_player::load(file_path)
+}
+
+/// Release the loaded backing track.
+pub fn unload_backing_track() {
+    crate::audio::track_player::unload();
+}
+
 // ---------------------------------------------------------------------------
 // Multi-user sync API (Tahap 2)
 // ---------------------------------------------------------------------------

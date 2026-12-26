@@ -5,36 +5,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../models/song_model.dart';
+import '../services/storage_service.dart';
 import '../src/rust/api.dart';
 import '../theme/app_colors.dart';
 import '../widgets/beat_bar.dart';
 import '../widgets/bpm_panel.dart';
 import '../widgets/mixer_panel.dart';
+import '../widgets/pattern_panel.dart';
 import '../widgets/stage_buttons.dart';
 
 part 'live_stage_actions.dart';
+part 'live_stage_songs.dart';
 part 'live_stage_widgets.dart';
 
-class _SongPreset {
-  const _SongPreset(this.title, this.bpm, this.numerator, this.denominator);
-
-  final String title;
-  final int bpm;
-  final int numerator;
-  final int denominator;
-}
-
 mixin _LiveStageBase on State<LiveStageScreen> {
-  List<_SongPreset> get _songs => const [
-        _SongPreset('WARM UP', 120, 4, 4),
-        _SongPreset('NIGHT DRIVE', 129, 4, 4),
-        _SongPreset('ODD METER', 140, 5, 4),
-      ];
-
+  List<SongModel> _songs = const [];
   int _songIndex = 0;
   int _bpm = 120;
   int _numerator = 4;
   int _denominator = 4;
+  int _subdivision = 0;
   int _currentBeat = 0;
   bool _isPlaying = false;
   bool _busy = false;
@@ -52,7 +43,10 @@ mixin _LiveStageBase on State<LiveStageScreen> {
   bool _pollInFlight = false;
   final List<int> _tapTimestampsMs = [];
 
-  _SongPreset get _song => _songs[_songIndex];
+  SongModel? get _song =>
+      _songIndex >= 0 && _songIndex < _songs.length ? _songs[_songIndex] : null;
+
+  String get _songTitle => _song?.title ?? 'NO SONG';
 }
 
 class LiveStageScreen extends StatefulWidget {
@@ -66,6 +60,7 @@ class _LiveStageScreenState extends State<LiveStageScreen>
     with
         SingleTickerProviderStateMixin,
         _LiveStageBase,
+        _LiveStageSongs,
         _LiveStageActions,
         _LiveStageWidgets {
   @override
@@ -73,10 +68,12 @@ class _LiveStageScreenState extends State<LiveStageScreen>
     super.initState();
     _ticker = createTicker(_onFrame)..start();
     _syncInitialState();
+    _initStage();
   }
 
   @override
   void dispose() {
+    StorageService.instance.revision.removeListener(_onStoreChanged);
     _ticker?.dispose();
     WakelockPlus.disable();
     super.dispose();
@@ -104,7 +101,16 @@ class _LiveStageScreenState extends State<LiveStageScreen>
                       isPlaying: _isPlaying,
                       flash: _beatFlash,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+                    PatternPanel(
+                      numerator: _numerator,
+                      denominator: _denominator,
+                      subdivision: _subdivision,
+                      enabled: !_isFollower,
+                      onTimeSignature: _changeTimeSignature,
+                      onSubdivision: _changeSubdivision,
+                    ),
+                    const SizedBox(height: 16),
                     BpmPanel(
                       bpm: _bpm,
                       enabled: !_isFollower,
@@ -112,7 +118,7 @@ class _LiveStageScreenState extends State<LiveStageScreen>
                       onIncrease: () => _changeBpm(_bpm + 1),
                       onTap: _tapTempo,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     MixerPanel(
                       clickVol: _clickVol,
                       trackVol: _trackVol,
