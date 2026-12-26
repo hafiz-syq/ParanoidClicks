@@ -5,6 +5,7 @@
 
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'sync.dart';
 
 Future<String> initEngine() => RustLib.instance.api.crateApiInitEngine();
 
@@ -37,7 +38,6 @@ Future<void> setSubdivision({required int subdivision}) =>
 int getCurrentBeat() => RustLib.instance.api.crateApiGetCurrentBeat();
 
 /// Monotonic counter that increments on every new beat/downbeat.
-/// Read synchronously from the UI ticker so no beat is ever missed.
 int getBeatTickCounter() => RustLib.instance.api.crateApiGetBeatTickCounter();
 
 Future<void> setMixer(
@@ -46,3 +46,41 @@ Future<void> setMixer(
         required bool splitPanFoh}) =>
     RustLib.instance.api.crateApiSetMixer(
         clickVol: clickVol, trackVol: trackVol, splitPanFoh: splitPanFoh);
+
+/// Start as Host: UDP beacon + WebSocket server on ports 45454 / 45455.
+Future<void> startHost({required String deviceName}) =>
+    RustLib.instance.api.crateApiStartHost(deviceName: deviceName);
+
+/// Join as Follower via UDP auto-discovery on the local network.
+Future<void> startClientLan({required String deviceName}) =>
+    RustLib.instance.api.crateApiStartClientLan(deviceName: deviceName);
+
+/// Join as Follower to a manual remote URL (ws://host:port).
+Future<void> startClientRemote(
+        {required String deviceName, required String url}) =>
+    RustLib.instance.api
+        .crateApiStartClientRemote(deviceName: deviceName, url: url);
+
+/// Stop any active sync session and return to standalone mode.
+Future<void> stopSync() => RustLib.instance.api.crateApiStopSync();
+
+Future<SyncStatus> getSyncStatus() =>
+    RustLib.instance.api.crateApiGetSyncStatus();
+
+Future<List<ConnectedPeer>> getConnectedPeers() =>
+    RustLib.instance.api.crateApiGetConnectedPeers();
+
+/// LAN hosts discovered through UDP beacons.
+Future<List<DiscoveredHost>> getDiscoveredHosts() =>
+    RustLib.instance.api.crateApiGetDiscoveredHosts();
+
+/// Host: broadcast BPM/time signature/subdivision/song to all followers.
+Future<void> broadcastState({required String activeSongTitle}) =>
+    RustLib.instance.api
+        .crateApiBroadcastState(activeSongTitle: activeSongTitle);
+
+/// Start transport (Host: scheduled start +150 ms; others: immediate).
+Future<void> startTransport() => RustLib.instance.api.crateApiStartTransport();
+
+/// Stop transport (Host: broadcast stop; others: local stop).
+Future<void> stopTransport() => RustLib.instance.api.crateApiStopTransport();

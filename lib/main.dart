@@ -1,7 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'screens/live_stage_screen.dart';
+import 'screens/main_shell.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/app_colors.dart';
 
@@ -33,7 +33,7 @@ class ParanoidClicksApp extends StatelessWidget {
           error: AppColors.warning,
         ),
       ),
-      home: const LiveStageScreen(),
+      home: const MainShell(),
     );
   }
 }

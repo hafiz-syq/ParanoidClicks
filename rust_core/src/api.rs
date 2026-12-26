@@ -1,5 +1,6 @@
 use crate::audio::engine;
 use crate::state::state;
+use crate::sync::{manager, ConnectedPeer, DiscoveredHost, SyncStatus};
 use std::sync::atomic::Ordering;
 
 pub fn init_engine() -> String {
@@ -61,7 +62,6 @@ pub fn get_current_beat() -> u8 {
 }
 
 /// Monotonic counter that increments on every new beat/downbeat.
-/// Read synchronously from the UI ticker so no beat is ever missed.
 #[flutter_rust_bridge::frb(sync)]
 pub fn get_beat_tick_counter() -> u32 {
     state().beat_tick_counter.load(Ordering::Relaxed)
@@ -71,4 +71,56 @@ pub fn set_mixer(click_vol: u8, track_vol: u8, split_pan_foh: bool) {
     state().click_volume_pct.store(click_vol.min(100), Ordering::Relaxed);
     state().track_volume_pct.store(track_vol.min(100), Ordering::Relaxed);
     state().split_pan_foh.store(split_pan_foh, Ordering::Relaxed);
+}
+
+// ---------------------------------------------------------------------------
+// Multi-user sync API (Tahap 2)
+// ---------------------------------------------------------------------------
+
+/// Start as Host: UDP beacon + WebSocket server on ports 45454 / 45455.
+pub fn start_host(device_name: String) -> Result<(), String> {
+    manager::start_host(device_name)
+}
+
+/// Join as Follower via UDP auto-discovery on the local network.
+pub fn start_client_lan(device_name: String) -> Result<(), String> {
+    manager::start_client_lan(device_name)
+}
+
+/// Join as Follower to a manual remote URL (ws://host:port).
+pub fn start_client_remote(device_name: String, url: String) -> Result<(), String> {
+    manager::start_client_remote(device_name, url)
+}
+
+/// Stop any active sync session and return to standalone mode.
+pub fn stop_sync() {
+    manager::stop_sync();
+}
+
+pub fn get_sync_status() -> SyncStatus {
+    manager::get_sync_status()
+}
+
+pub fn get_connected_peers() -> Vec<ConnectedPeer> {
+    manager::get_connected_peers()
+}
+
+/// LAN hosts discovered through UDP beacons.
+pub fn get_discovered_hosts() -> Vec<DiscoveredHost> {
+    manager::get_discovered_hosts()
+}
+
+/// Host: broadcast BPM/time signature/subdivision/song to all followers.
+pub fn broadcast_state(active_song_title: String) -> Result<(), String> {
+    manager::broadcast_state(active_song_title)
+}
+
+/// Start transport (Host: scheduled start +150 ms; others: immediate).
+pub fn start_transport() -> Result<(), String> {
+    manager::start_transport()
+}
+
+/// Stop transport (Host: broadcast stop; others: local stop).
+pub fn stop_transport() -> Result<(), String> {
+    manager::stop_transport()
 }
